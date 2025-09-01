@@ -39,7 +39,8 @@ public class RaiderIOService {
     // Sadece istediğimiz raid'lerin listesi
     private static final List<String> CURRENT_RAIDS = Arrays.asList(
             "liberation-of-undermine",
-            "nerubar-palace"
+            "nerubar-palace",
+            "manaforge-omega"
     );
 
     public void saveAll(List<RaiderIOData> raiderIODataList) {

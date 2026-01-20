@@ -3,7 +3,6 @@ package followarcane.wowdatacrawler.infrastructure.service;
 import followarcane.wowdatacrawler.domain.model.CharacterInfo;
 import followarcane.wowdatacrawler.domain.model.RaiderIOData;
 import followarcane.wowdatacrawler.domain.model.WarcraftLogsData;
-import followarcane.wowdatacrawler.infrastructure.service.cloudflare.FlareSolverrService;
 import followarcane.wowdatacrawler.infrastructure.service.repoService.CharacterInfoService;
 import followarcane.wowdatacrawler.infrastructure.service.repoService.WarcraftLogsDataService;
 import followarcane.wowdatacrawler.infrastructure.service.version.VersionNotifierService;
@@ -17,8 +16,13 @@ import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.util.Pair;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +42,7 @@ public class WowDataCrawlerService {
     private final WarcraftLogsService warcraftLogsService;
     private final WarcraftLogsDataService warcraftLogsDataService;
     private final VersionNotifierService versionNotifier;
-    private final FlareSolverrService flareSolverr;
+    private final RestTemplate restTemplate;
 
     private List<CharacterInfo> lastFetchedData = new ArrayList<>();
 
@@ -107,11 +111,11 @@ public class WowDataCrawlerService {
 
     public List<CharacterInfo> crawlWowProgress(String url) {
         try {
-            log.info("Crawling WowProgress through FlareSolverr");
+            log.info("Crawling WowProgress directly");
 
-            String html = flareSolverr.getPageContent(url);
+            String html = fetchPageContent(url);
             if (html == null) {
-                String errorMsg = "Failed to get content from FlareSolverr";
+                String errorMsg = "Failed to get content from WowProgress";
                 log.error(errorMsg);
                 versionNotifier.sendHealthCheck(false, 0, errorMsg);
                 return Collections.emptyList();
@@ -186,7 +190,7 @@ public class WowDataCrawlerService {
 
             Thread.sleep(2000);
 
-            String html = flareSolverr.getPageContent(url);
+            String html = fetchPageContent(url);
             if (html == null) {
                 return Pair.of("No Commentary Available", "No Languages Available");
             }
@@ -238,6 +242,21 @@ public class WowDataCrawlerService {
                 .map(this::createCharacterInfoFromRow)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+    }
+
+    private String fetchPageContent(String url) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
+
+            return response.getBody();
+        } catch (Exception e) {
+            log.error("Failed to fetch page content from {}: {}", url, e.getMessage());
+            return null;
+        }
     }
 }
 

@@ -36,11 +36,14 @@ public class RaiderIOService {
     @Value("${properties.raiderio.url}")
     private String raiderIOUrl;
 
-    // Sadece istediğimiz raid'lerin listesi
+    // Mevcut season tierleri
     private static final List<String> CURRENT_RAIDS = Arrays.asList(
-            "liberation-of-undermine",
-            "nerubar-palace",
-            "manaforge-omega"
+            "tier-mn-1"
+    );
+
+    // Tier key -> okunabilir isim eşlemesi
+    private static final Map<String, String> RAID_NAME_MAP = Map.of(
+            "tier-mn-1", "Midnight"
     );
 
     public void saveAll(List<RaiderIOData> raiderIODataList) {
@@ -130,12 +133,7 @@ public class RaiderIOService {
         return partialData;
     }
 
-    private String formatRaidName(String raidName) {
-        String[] words = raidName.split("-");
-        for (int i = 0; i < words.length; i++) {
-            words[i] = words[i].substring(0, 1).toUpperCase() + words[i].substring(1);
-        }
-        return String.join(" ", words);
+    private String formatRaidName(String raidKey) {
+        return RAID_NAME_MAP.getOrDefault(raidKey, raidKey);
     }
 }
-

@@ -43,7 +43,7 @@ public class RaiderIOService {
 
     // Tier key -> okunabilir isim eşlemesi
     private static final Map<String, String> RAID_NAME_MAP = Map.of(
-            "tier-mn-1", "Midnight"
+            "tier-mn-1", "VS/DR/MQD"
     );
 
     public void saveAll(List<RaiderIOData> raiderIODataList) {

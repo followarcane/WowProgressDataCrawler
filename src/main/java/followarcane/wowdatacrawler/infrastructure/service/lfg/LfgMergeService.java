@@ -58,6 +58,7 @@ public class LfgMergeService {
                 .region(c.getRegion())
                 .realm(c.getRealm())
                 .ranking(c.getRanking())
+                .itemLevel(c.getItemLevel())
                 .commentary(c.getCommentary())
                 .languages(c.getLanguages())
                 .source(c.getSource())

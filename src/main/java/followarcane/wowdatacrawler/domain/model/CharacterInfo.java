@@ -25,6 +25,9 @@ public class CharacterInfo {
     private String region;
     private String realm;
     private String ranking;
+    /** Equipped item level (e.g. "720") — separate from WP score in ranking */
+    @Column(name = "item_level", length = 32)
+    private String itemLevel;
     @Column(length = 2000)
     private String commentary;
     private String languages;

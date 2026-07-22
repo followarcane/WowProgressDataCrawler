@@ -181,7 +181,7 @@ public class RaiderIoLfgFetcher implements LfgFetcher {
         }
 
         int ilvl = characterNode.path("itemLevelEquipped").asInt(0);
-        String ranking = ilvl > 0 ? String.valueOf(ilvl) : null;
+        String itemLevel = ilvl > 0 ? String.valueOf(ilvl) : null;
 
         String caption = profile.path("caption").asText(null);
         String commentary = (caption == null || caption.isBlank())
@@ -205,7 +205,8 @@ public class RaiderIoLfgFetcher implements LfgFetcher {
                 .guild(guild)
                 .region(region.toUpperCase(Locale.ROOT))
                 .realm(realm)
-                .ranking(ranking)
+                .itemLevel(itemLevel)
+                .ranking(itemLevel)
                 .commentary(commentary)
                 .languages(languages)
                 .isRussian(false)

@@ -57,7 +57,7 @@ public class ResponseConverter {
                 .guild(Objects.isNull(characterInfo.getGuild()) ? "No Guild" : characterInfo.getGuild())
                 .region(characterInfo.getRegion())
                 .realm(characterInfo.getRealm())
-                .iLevel(characterInfo.getRanking())
+                .iLevel(resolveItemLevel(characterInfo))
                 .raiderIOData(raiderIODataResponse)
                 .raidProgressions(raidProgressions)
                 .commentary(characterInfo.getCommentary())
@@ -71,6 +71,26 @@ public class ResponseConverter {
                 .bossRanks(bossRanks)
                 .warcraftLogsData(warcraftLogsDataResponse)
                 .build();
+    }
+
+    /** Prefer dedicated itemLevel; fall back to ranking only when it looks like equipped ilvl. */
+    private static String resolveItemLevel(CharacterInfo characterInfo) {
+        if (characterInfo.getItemLevel() != null && !characterInfo.getItemLevel().isBlank()) {
+            return characterInfo.getItemLevel().trim();
+        }
+        String ranking = characterInfo.getRanking();
+        if (ranking == null || ranking.isBlank()) {
+            return "";
+        }
+        try {
+            int n = Integer.parseInt(ranking.trim().replaceAll("[^0-9].*$", ""));
+            if (n >= 400 && n <= 1000) {
+                return String.valueOf(n);
+            }
+        } catch (NumberFormatException ignored) {
+            // WP score or non-numeric — not an item level
+        }
+        return "";
     }
 
     public static RaiderIODataResponse convert(RaiderIOData raiderIOData) {

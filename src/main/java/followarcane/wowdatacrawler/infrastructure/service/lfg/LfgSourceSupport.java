@@ -97,9 +97,32 @@ public final class LfgSourceSupport {
         if (isBlank(target.getRanking()) && !isBlank(incoming.getRanking())) {
             target.setRanking(incoming.getRanking());
         }
+        if (isBlank(target.getItemLevel()) && !isBlank(incoming.getItemLevel())) {
+            target.setItemLevel(incoming.getItemLevel());
+        }
+        // RIO may only have put ilvl into ranking historically — promote into itemLevel
+        if (isBlank(target.getItemLevel()) && looksLikeItemLevel(incoming.getRanking())) {
+            target.setItemLevel(incoming.getRanking());
+        }
+        if (isBlank(target.getItemLevel()) && looksLikeItemLevel(target.getRanking())) {
+            target.setItemLevel(target.getRanking());
+        }
         if ((isBlank(target.getGuild()) || "No Guild".equals(target.getGuild()))
                 && !isBlank(incoming.getGuild())) {
             target.setGuild(incoming.getGuild());
+        }
+    }
+
+    /** Equipped ilvl is typically 400–1000 in modern expansions; WP scores are often larger. */
+    private static boolean looksLikeItemLevel(String value) {
+        if (isBlank(value)) {
+            return false;
+        }
+        try {
+            int n = Integer.parseInt(value.trim().replaceAll("[^0-9].*$", ""));
+            return n >= 400 && n <= 1000;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 

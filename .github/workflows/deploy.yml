@@ -42,7 +42,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=sha,prefix=
+            type=sha,format=long,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push
@@ -68,6 +68,7 @@ jobs:
       - name: Deploy on VPS
         uses: appleboy/ssh-action@v1.2.0
         env:
+          # Must match metadata tag: type=sha,format=long (full commit SHA)
           WDC_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
           WDC_DB_URL: ${{ secrets.WDC_DB_URL }}
           WDC_DB_USER: ${{ secrets.WDC_DB_USER }}

@@ -1,0 +1,129 @@
+package followarcane.wowdatacrawler.infrastructure.service.lfg;
+
+import followarcane.wowdatacrawler.domain.model.CharacterInfo;
+import followarcane.wowdatacrawler.domain.model.LfgSource;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public final class LfgSourceSupport {
+
+    private LfgSourceSupport() {
+    }
+
+    public static String dedupeKey(CharacterInfo c) {
+        return normalize(c.getRegion()) + "|" + normalize(c.getRealm()) + "|" + normalize(c.getName());
+    }
+
+    public static String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public static List<String> parseSources(String sourcesCsv) {
+        if (sourcesCsv == null || sourcesCsv.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(sourcesCsv.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
+
+    public static String joinSources(Iterable<String> sources) {
+        Set<String> unique = new LinkedHashSet<>();
+        for (String s : sources) {
+            if (s != null && !s.isBlank()) {
+                unique.add(s.trim());
+            }
+        }
+        return String.join(",", unique);
+    }
+
+    public static boolean hasSource(CharacterInfo c, LfgSource source) {
+        List<String> sources = parseSources(c.getSources());
+        if (sources.isEmpty() && c.getSource() != null) {
+            sources = List.of(c.getSource());
+        }
+        return sources.contains(source.name());
+    }
+
+    public static void applySources(CharacterInfo c, LfgSource... sources) {
+        List<String> names = new ArrayList<>();
+        for (LfgSource s : sources) {
+            names.add(s.name());
+        }
+        String joined = joinSources(names);
+        c.setSources(joined);
+        // Primary: prefer WoWProgress when both present
+        if (names.contains(LfgSource.WOWPROGRESS.name())) {
+            c.setSource(LfgSource.WOWPROGRESS.name());
+        } else if (!names.isEmpty()) {
+            c.setSource(names.get(0));
+        }
+    }
+
+    public static void mergeSourceOnto(CharacterInfo target, CharacterInfo incoming) {
+        List<String> merged = new ArrayList<>(parseSources(target.getSources()));
+        if (merged.isEmpty() && target.getSource() != null) {
+            merged.add(target.getSource());
+        }
+        merged.addAll(parseSources(incoming.getSources()));
+        if (incoming.getSource() != null) {
+            merged.add(incoming.getSource());
+        }
+        String joined = joinSources(merged);
+        target.setSources(joined);
+        if (joined.contains(LfgSource.WOWPROGRESS.name())) {
+            target.setSource(LfgSource.WOWPROGRESS.name());
+        } else if (target.getSource() == null) {
+            target.setSource(incoming.getSource());
+        }
+
+        if (isBlank(target.getCommentary()) && !isBlank(incoming.getCommentary())) {
+            target.setCommentary(incoming.getCommentary());
+        }
+        if (isBlank(target.getLanguages()) || "No Languages Available".equals(target.getLanguages())) {
+            if (!isBlank(incoming.getLanguages()) && !"No Languages Available".equals(incoming.getLanguages())) {
+                target.setLanguages(incoming.getLanguages());
+            }
+        }
+        if (isBlank(target.getRanking()) && !isBlank(incoming.getRanking())) {
+            target.setRanking(incoming.getRanking());
+        }
+        if ((isBlank(target.getGuild()) || "No Guild".equals(target.getGuild()))
+                && !isBlank(incoming.getGuild())) {
+            target.setGuild(incoming.getGuild());
+        }
+    }
+
+    public static String wowProgressUrl(String region, String realm, String name) {
+        if (isBlank(region) || isBlank(realm) || isBlank(name)) {
+            return null;
+        }
+        String encodedRealm = URLEncoder.encode(realm.replace(" ", "-"), StandardCharsets.UTF_8);
+        String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
+        return "https://www.wowprogress.com/character/" + region.toLowerCase(Locale.ROOT)
+                + "/" + encodedRealm + "/" + encodedName;
+    }
+
+    public static String raiderIoUrl(String region, String realm, String name) {
+        if (isBlank(region) || isBlank(realm) || isBlank(name)) {
+            return null;
+        }
+        String realmSlug = realm.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
+        String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
+        return "https://raider.io/characters/" + region.toLowerCase(Locale.ROOT)
+                + "/" + realmSlug + "/" + encodedName;
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}

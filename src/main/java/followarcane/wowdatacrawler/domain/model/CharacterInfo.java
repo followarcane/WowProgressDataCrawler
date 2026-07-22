@@ -29,9 +29,13 @@ public class CharacterInfo {
     private String commentary;
     private String languages;
 
-    /** LFG list origin — WOWPROGRESS today; RAIDERIO when Faz E lands. */
+    /** Primary LFG discovery source: WOWPROGRESS | RAIDERIO */
     @Column(length = 32)
     private String source;
+
+    /** CSV of all discovery sources, e.g. WOWPROGRESS,RAIDERIO */
+    @Column(length = 64)
+    private String sources;
 
     @JsonIgnore
     private boolean isRussian = false;

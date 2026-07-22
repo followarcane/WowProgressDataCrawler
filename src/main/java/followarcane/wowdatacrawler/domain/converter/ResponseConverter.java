@@ -2,6 +2,7 @@ package followarcane.wowdatacrawler.domain.converter;
 
 import followarcane.wowdatacrawler.api.v1.responses.*;
 import followarcane.wowdatacrawler.domain.model.*;
+import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgSourceSupport;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -43,6 +44,14 @@ public class ResponseConverter {
             warcraftLogsDataResponse = convert(characterInfo.getWarcraftLogsData());
         }
 
+        String primarySource = characterInfo.getSource() != null
+                ? characterInfo.getSource()
+                : LfgSource.WOWPROGRESS.name();
+        List<String> sources = LfgSourceSupport.parseSources(characterInfo.getSources());
+        if (sources.isEmpty()) {
+            sources = List.of(primarySource);
+        }
+
         return CharacterInfoResponse.builder()
                 .name(characterInfo.getName())
                 .guild(Objects.isNull(characterInfo.getGuild()) ? "No Guild" : characterInfo.getGuild())
@@ -53,7 +62,12 @@ public class ResponseConverter {
                 .raidProgressions(raidProgressions)
                 .commentary(characterInfo.getCommentary())
                 .languages(characterInfo.getLanguages())
-                .source(characterInfo.getSource() != null ? characterInfo.getSource() : LfgSource.WOWPROGRESS.name())
+                .source(primarySource)
+                .sources(sources)
+                .wowProgressUrl(LfgSourceSupport.wowProgressUrl(
+                        characterInfo.getRegion(), characterInfo.getRealm(), characterInfo.getName()))
+                .raiderIoUrl(LfgSourceSupport.raiderIoUrl(
+                        characterInfo.getRegion(), characterInfo.getRealm(), characterInfo.getName()))
                 .bossRanks(bossRanks)
                 .warcraftLogsData(warcraftLogsDataResponse)
                 .build();

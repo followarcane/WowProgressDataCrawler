@@ -16,6 +16,13 @@ spring:
         jwt:
           jwk-set-uri: ${WDC_JWT_JWK_SET_URI:https://example.com/.well-known/jwks.json}
 
+lfg:
+  sources:
+    wowprogress:
+      enabled: ${WDC_LFG_WOWPROGRESS_ENABLED:true}
+    raiderio:
+      enabled: ${WDC_LFG_RAIDERIO_ENABLED:true}
+
 properties:
   wowprogress:
     url: ${WDC_WOWPROGRESS_URL:https://www.wowprogress.com/gearscore/?lfg=1&sortby=ts}
@@ -25,6 +32,12 @@ properties:
   raiderio:
     url: ${WDC_RAIDERIO_URL:https://raider.io/api/v1/characters/profile}
     delay-ms: ${WDC_RAIDERIO_DELAY_MS:150}
+    lfg:
+      recent-url: ${WDC_RAIDERIO_LFG_RECENT_URL:https://raider.io/api/recruitment/recent-profiles}
+      featured-url: ${WDC_RAIDERIO_LFG_FEATURED_URL:https://raider.io/api/recruitment/featured-profiles}
+      limit: ${WDC_RAIDERIO_LFG_LIMIT:20}
+      regions: ${WDC_RAIDERIO_LFG_REGIONS:eu,us}
+      delay-ms: ${WDC_RAIDERIO_LFG_DELAY_MS:200}
   warcraftlogs:
     clientId: ${WDC_WCL_CLIENT_ID:}
     clientSecret: ${WDC_WCL_CLIENT_SECRET:}

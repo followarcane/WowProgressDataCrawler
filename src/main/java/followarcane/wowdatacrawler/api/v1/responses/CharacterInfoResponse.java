@@ -15,8 +15,12 @@ public class CharacterInfoResponse {
     private String iLevel;
     private String commentary;
     private String languages;
-    /** LFG discovery source: WOWPROGRESS | RAIDERIO */
+    /** Primary LFG discovery source: WOWPROGRESS | RAIDERIO */
     private String source;
+    /** All discovery sources for this character (deduped). */
+    private List<String> sources;
+    private String wowProgressUrl;
+    private String raiderIoUrl;
     private RaiderIODataResponse raiderIOData;
     private List<RaidProgressionResponse> raidProgressions;
     private WarcraftLogsDataResponse warcraftLogsData;

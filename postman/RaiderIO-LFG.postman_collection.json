@@ -1,0 +1,152 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-raiderio-lfg",
+    "name": "Raider.IO LFG (Recruitment)",
+    "description": "Resmi /api/v1 LFG listesi yok. Site SPA'nın kullandığı web JSON endpoint'leri.\n\nLimit: 5–20 (dışı 400).\nentity_type=character → guild arayan oyuncular; guild/mplus_team de karışık gelebilir.\n\nAuth gerekmez (public).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://raider.io"
+    },
+    {
+      "key": "region",
+      "value": "eu"
+    },
+    {
+      "key": "limit",
+      "value": "20"
+    }
+  ],
+  "item": [
+    {
+      "name": "Recent profiles (LFG feed)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "Mozilla/5.0 (compatible; AzeriteLFG/1.0)"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/recruitment/recent-profiles?limit={{limit}}&region={{region}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "recruitment", "recent-profiles"],
+          "query": [
+            { "key": "limit", "value": "{{limit}}" },
+            { "key": "region", "value": "{{region}}" }
+          ]
+        },
+        "description": "En son yayınlanan recruitment profilleri.\nResponse: profiles[].profile.entity_type (character|guild|mplus_team)\nCharacter için: profiles[].characters[0].character.name / realm / region / itemLevelEquipped\nCaption: profiles[].profile.caption"
+      },
+      "response": []
+    },
+    {
+      "name": "Featured profiles",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "Mozilla/5.0 (compatible; AzeriteLFG/1.0)"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/recruitment/featured-profiles?limit={{limit}}&region={{region}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "recruitment", "featured-profiles"],
+          "query": [
+            { "key": "limit", "value": "{{limit}}" },
+            { "key": "region", "value": "{{region}}" }
+          ]
+        },
+        "description": "Öne çıkan recruitment profilleri (patron vb.). Aynı JSON şekli."
+      },
+      "response": []
+    },
+    {
+      "name": "Recent profiles — US",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "Mozilla/5.0 (compatible; AzeriteLFG/1.0)"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/recruitment/recent-profiles?limit=20&region=us",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "recruitment", "recent-profiles"],
+          "query": [
+            { "key": "limit", "value": "20" },
+            { "key": "region", "value": "us" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "(Beklenen fail) limit=50",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/recruitment/recent-profiles?limit=50&region=eu",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "recruitment", "recent-profiles"],
+          "query": [
+            { "key": "limit", "value": "50" },
+            { "key": "region", "value": "eu" }
+          ]
+        },
+        "description": "limit 5–20 dışında 400 Bad Request döner."
+      },
+      "response": []
+    },
+    {
+      "name": "(Resmi API — LFG YOK) characters/profile enrich",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/characters/profile?region=eu&realm=ravencrest&name=Furoz&fields=raid_progression",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "characters", "profile"],
+          "query": [
+            { "key": "region", "value": "eu" },
+            { "key": "realm", "value": "ravencrest" },
+            { "key": "name", "value": "Furoz" },
+            { "key": "fields", "value": "raid_progression" }
+          ]
+        },
+        "description": "Bu resmi public API — LFG listesi değil, tek karakter enrich (crawler zaten bunu kullanıyor)."
+      },
+      "response": []
+    }
+  ]
+}

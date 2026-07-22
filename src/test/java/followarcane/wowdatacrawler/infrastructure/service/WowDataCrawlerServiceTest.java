@@ -1,6 +1,7 @@
 package followarcane.wowdatacrawler.infrastructure.service;
 
 import followarcane.wowdatacrawler.domain.model.CharacterInfo;
+import followarcane.wowdatacrawler.infrastructure.service.lfg.WowProgressLfgFetcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -13,10 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class WowDataCrawlerServiceTest {
 
     @InjectMocks
-    private WowDataCrawlerService wowDataCrawlerService;
-
-    @InjectMocks
-    private RaiderIOService raiderIOService;
+    private WowProgressLfgFetcher wowProgressLfgFetcher;
 
     @BeforeEach
     void setUp() {
@@ -31,7 +29,8 @@ class WowDataCrawlerServiceTest {
                 .realm("ревущий-фьорд")
                 .build();
 
-        Pair<String, String> commentaryAndLanguages = wowDataCrawlerService.fetchCharacterCommentaryAndLanguages(characterInfo);
+        Pair<String, String> commentaryAndLanguages =
+                wowProgressLfgFetcher.fetchCharacterCommentaryAndLanguages(characterInfo);
         assertNotNull(commentaryAndLanguages);
         assertFalse(commentaryAndLanguages.getFirst().isEmpty());
         assertFalse(commentaryAndLanguages.getSecond().isEmpty());

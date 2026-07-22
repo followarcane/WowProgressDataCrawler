@@ -9,9 +9,9 @@
 ## Ne işe yarıyor?
 
 ```
-WoWProgress scrape (+ RIO/WCL enrich) → Postgres → :8080 /api/v1/wdc/latest-lfg
-                                                      ↑
-                                         Discord bot (başka repo) poll eder
+WowProgress + Raider.IO LFG → dedupe → enrich → Postgres → :8080 /api/v1/wdc/latest-lfg
+                                                                  ↑
+                                                     Discord bot (başka repo) poll eder
 ```
 
 Prod: Docker (`wowdatacrawler` container) · `127.0.0.1:8080` · host Postgres.
@@ -26,10 +26,10 @@ Prod: Docker (`wowdatacrawler` container) · `127.0.0.1:8080` · host Postgres.
 | GitHub Secrets | Done |
 | Docker + GHCR + Actions deploy | Done (repo + sunucu container ayakta) |
 | Eski systemd/JAR | Kapalı |
-| LFG kaynağı | Hâlâ **sadece WoWProgress** |
-| Raider.IO | Sadece karakter **enrich** — LFG listesi değil |
+| LFG kaynağı | **WoWProgress + Raider.IO** (Faz E) |
+| Raider.IO enrich | Karakter profil enrich (ayrı; LFG listesi değil) |
 
-**Altyapı / deploy bu repo için bitti.** Kalanlar ürün + temizlik.
+**Altyapı / deploy bu repo için bitti.** Kalanlar temizlik + ops.
 
 ---
 
@@ -51,49 +51,47 @@ Prod: Docker (`wowdatacrawler` container) · `127.0.0.1:8080` · host Postgres.
 
 ### 3. Faz E — Raider.IO LFG (asıl ürün işi) ★
 
-Bugün guild’ler LFG’yi yalnız WoWProgress’ten alıyor. Amaç: Raider.IO LFG’yi de crawl edip **tek API**’de birleştirmek.
-
 ```
-WowProgressFetcher ──┐
-                     ├──► Normalize → Dedupe → Persist → latest-lfg
-RaiderIoLfgFetcher ──┘
+WowProgressLfgFetcher ──┐
+                        ├──► Normalize → Dedupe → Persist → latest-lfg
+RaiderIoLfgFetcher ─────┘
 ```
 
-**E0 — Keşif (koddan önce)**
+**E0 — Keşif**
 
-- [ ] Raider.IO’da LFG / looking-for-guild yüzeyi nedir? (HTML, API, RSS?)
-- [ ] Rate limit + ToS notu
-- [ ] WoWProgress ile ortak alan map’i
-- [ ] Karar: scrape / resmi API / hibrit
+- [x] Yüzey: resmi `/api/v1` LFG listesi **yok**; SPA `GET /api/recruitment/recent-profiles` (+ `featured-profiles`) JSON dönüyor
+- [x] Limit **5–20** (dışı 400); `entity_type=character` filtre; bölgeler `eu,us` (kr seyrek)
+- [x] ToS/rate: resmi olmayan web API — kibarca delay (`lfg.delay-ms`); scraping HTML gerekmedi
+- [x] Map: name/realm/region/ilvl/caption→commentary/languages; path → raiderIoUrl
+- [x] Karar: **hibrit değil — JSON web API** (HTML scrape yok)
 
 **E1 — Mimari**
 
-- [ ] `LfgSource`: `WOWPROGRESS`, `RAIDERIO`
-- [ ] Ortak model + `source` / `sources[]`
-- [ ] Mevcut scrape → `WowProgressLfgFetcher`
-- [ ] Yeni `RaiderIoLfgFetcher`
-- [ ] Kaynak başına bağımsız schedule
-- [ ] **Source-aware upsert** (bir kaynak fail → diğerini `deleteAll` ile silme)
-- [ ] Dedupe: `region+realm+name`
-- [ ] Flag: `lfg.sources.raiderio.enabled`
+- [x] `LfgSource`: `WOWPROGRESS`, `RAIDERIO`
+- [x] Ortak model + `source` / `sources` (CSV entity; API’de `sources[]`)
+- [x] `WowProgressLfgFetcher` + `RaiderIoLfgFetcher` + `LfgMergeService`
+- [x] Tek schedule; kaynaklar bağımsız try + fail’de diğerinden silmeme (fallback)
+- [x] Dedupe: `region+realm+name` (case-insensitive)
+- [x] Flag: `lfg.sources.raiderio.enabled` / `WDC_LFG_RAIDERIO_ENABLED`
 
 **E2 — API (bot kırılmasın — additive)**
 
-- [x] `source` alanı (`WOWPROGRESS` | `RAIDERIO`) — entity + `latest-lfg` response
-- [ ] `sources[]`, `raiderIoUrl`, `wowProgressUrl` (multi-source gelince)
+- [x] `source` alanı (`WOWPROGRESS` | `RAIDERIO`)
+- [x] `sources[]`, `raiderIoUrl`, `wowProgressUrl`
 - [x] Eski alanlar aynen kaldı
 
 **E3 — Operasyon**
 
-- [ ] Kaynak fail → diğer akış devam
+- [x] Kaynak fail → diğer akış devam (DB fallback)
 - [ ] Alert: kaynak X saattir 0 kayıt
+- [ ] Prod: `ALTER TABLE … sources` (`V3__add_lfg_sources.sql`) — Flyway kapalı, validate
 
 **Başarı:** İki kaynaktan LFG; duplicate yok; bir kaynak down iken diğeri ayakta.  
 *(Embed’de “Source: …” göstermek Discord bot reposunun işi — burada sadece API alanı.)*
 
 ### 4. Faz F — Opsiyonel (bu repo)
 
-- [ ] Crawl metrik logları (`[LFG_CRAWL] source=…`) — kısmen: `[LFG_CRAWL]` eklendi
+- [x] Crawl metrik logları (`[LFG_CRAWL] source=…`)
 - [x] Basit health/status endpoint (`GET /health`)
 - [ ] (Sonra) Spring Boot 2.6 → 3.x
 
@@ -147,7 +145,10 @@ RaiderIoLfgFetcher ──┘
 
 | Dosya | Rol |
 |-------|-----|
-| `WowDataCrawlerService.java` | WoWProgress schedule/scrape |
+| `WowDataCrawlerService.java` | Dual-source schedule / enrich / persist |
+| `lfg/WowProgressLfgFetcher.java` | WoWProgress LFG scrape |
+| `lfg/RaiderIoLfgFetcher.java` | Raider.IO recruitment JSON |
+| `lfg/LfgMergeService.java` | Dedupe + source merge |
 | `RaiderIOService.java` | Profile enrich (LFG listesi değil) |
 | `WowDataCrawlerController.java` | `latest-lfg` |
 | `Dockerfile` / `docker-compose.yml` | Prod runtime |
@@ -155,4 +156,4 @@ RaiderIoLfgFetcher ──┘
 
 ---
 
-*Son güncelleme: 22 Temmuz 2026 — altyapı bitti; kalan odak Faz E (Raider.IO LFG).*
+*Son güncelleme: 22 Temmuz 2026 — Faz E (Raider.IO LFG) kodlandı; prod’da V3 `sources` kolonu + deploy kaldı.*

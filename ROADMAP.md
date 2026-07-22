@@ -18,6 +18,17 @@ Prod: Docker (`wowdatacrawler` container) · `127.0.0.1:8080` · host Postgres.
 
 ---
 
+## Discord’a ne kim atıyor? (karıştırma)
+
+| Mesaj | Kim | Nasıl |
+|-------|-----|--------|
+| `🟢 Crawl Successful` / `Total N player(s)` (**Azerite Health Check**) | **Bu repo (crawler)** | `VersionNotifierService` → `WDC_DISCORD_HEALTH_CHECK_URL` webhook |
+| Karakter LFG embed (Language, iLevel, Source, …) | **wow-lfg-discord-bot** | JDA → recruitment kanalı; `latest-lfg` poll |
+
+9 → 44 → 45 health mesajları = crawler snapshot büyüdü (RIO eklendi). Bot’u çekmemiş olman bunları etkilemez.
+
+---
+
 ## Durum (22 Temmuz 2026) — özet
 
 | Alan | Durum |
@@ -84,7 +95,9 @@ RaiderIoLfgFetcher ─────┘
 
 - [x] Kaynak fail → diğer akış devam (DB fallback)
 - [ ] Alert: kaynak X saattir 0 kayıt
-- [ ] Prod: `ALTER TABLE … sources` (`V3__add_lfg_sources.sql`) — Flyway kapalı, validate
+- [x] Prod: `ALTER TABLE … sources` uygulandı (22 Temmuz)
+
+**Liste boyutu notu:** WP ~10 (`WDC_WOWPROGRESS_LIMIT`); RIO recent+featured × region → **~30–45 karakter normal.** Discord’a tekrar basılmama kontrolü **bot’ta** (`previousKeys` + `lastSent`) — bot `ROADMAP.md` “Liste boyutu & tekrar post”.
 
 **Başarı:** İki kaynaktan LFG; duplicate yok; bir kaynak down iken diğeri ayakta.  
 *(Embed’de “Source: …” göstermek Discord bot reposunun işi — burada sadece API alanı.)*
@@ -93,6 +106,7 @@ RaiderIoLfgFetcher ─────┘
 
 - [x] Crawl metrik logları (`[LFG_CRAWL] source=…`)
 - [x] Basit health/status endpoint (`GET /health`)
+- [x] Health Discord embed: merged total + WP/RIO fetch + only/both kırılımı (`formatCrawlHealth`)
 - [ ] (Sonra) Spring Boot 2.6 → 3.x
 
 ### Perf / refactor (Faz E öncesi — 22 Temmuz 2026)
@@ -156,4 +170,4 @@ RaiderIoLfgFetcher ─────┘
 
 ---
 
-*Son güncelleme: 22 Temmuz 2026 — Faz E (Raider.IO LFG) kodlandı; prod’da V3 `sources` kolonu + deploy kaldı.*
+*Son güncelleme: 22 Temmuz 2026 — Faz E prod’da (sources kolonu + dual crawl); health webhook crawler’dan; Discord Source/dedupe bot reposunda deploy bekliyor.*

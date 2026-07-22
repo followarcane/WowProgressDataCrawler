@@ -75,7 +75,7 @@ public class WowDataCrawlerService {
                         "All LFG sources failed (WP=%s, RIO=%s)",
                         wpResult.getErrorMessage(), rioResult.getErrorMessage());
                 log.error("[LFG_CRAWL] {}", errorMsg);
-                versionNotifier.sendHealthCheck(false, 0, errorMsg);
+                versionNotifier.sendHealthCheck(false, errorMsg);
                 return;
             }
 
@@ -95,14 +95,15 @@ public class WowDataCrawlerService {
             log.info("[LFG_CRAWL] Merged snapshot size={} (wpOk={}, rioOk={})", list.size(), wpOk, rioOk);
 
             if (list.isEmpty()) {
-                versionNotifier.sendHealthCheck(false, 0, "Merged LFG list empty");
+                versionNotifier.sendHealthCheck(false, "Merged LFG list empty");
                 return;
             }
 
+            String healthBody = formatCrawlHealth(list, wpPart.size(), rioPart.size(), wpOk, rioOk);
+
             if (isSameSnapshot(list, lastFetchedData)) {
                 log.info("[LFG_CRAWL] Snapshot unchanged ({} player(s))", list.size());
-                versionNotifier.sendHealthCheck(true, list.size(),
-                        String.format("Data is up to date (%d player(s) checked)", list.size()));
+                versionNotifier.sendHealthCheck(true, healthBody + "\n_Snapshot unchanged — no DB replace._");
                 return;
             }
 
@@ -136,7 +137,7 @@ public class WowDataCrawlerService {
             if (enriched == 0) {
                 String errorMsg = "Enrich failed for all characters — keeping previous DB snapshot";
                 log.error("[LFG_CRAWL] {}", errorMsg);
-                versionNotifier.sendHealthCheck(false, 0, errorMsg);
+                versionNotifier.sendHealthCheck(false, errorMsg);
                 return;
             }
 
@@ -144,13 +145,42 @@ public class WowDataCrawlerService {
             lastFetchedData = List.copyOf(list);
             log.info("[LFG_CRAWL] Replaced DB with {} player(s) (enriched={}, wpOk={}, rioOk={})",
                     list.size(), enriched, wpOk, rioOk);
-            versionNotifier.sendHealthCheck(true, list.size(),
-                    String.format("Successfully fetched and saved data for %d player(s)", list.size()));
+            versionNotifier.sendHealthCheck(true, healthBody + "\nEnriched: **" + enriched + "**");
         } catch (Exception e) {
             String errorMsg = "Crawl task failed: " + e.getMessage();
             log.error("[LFG_CRAWL] {}", errorMsg, e);
-            versionNotifier.sendHealthCheck(false, 0, errorMsg);
+            versionNotifier.sendHealthCheck(false, errorMsg);
         }
+    }
+
+    /**
+     * Discord health embed body: merged total + per-source breakdown.
+     */
+    static String formatCrawlHealth(
+            List<CharacterInfo> merged, int wpFetched, int rioFetched, boolean wpOk, boolean rioOk) {
+        int wpOnly = 0;
+        int rioOnly = 0;
+        int both = 0;
+        for (CharacterInfo c : merged) {
+            boolean wp = LfgSourceSupport.hasSource(c, LfgSource.WOWPROGRESS);
+            boolean rio = LfgSourceSupport.hasSource(c, LfgSource.RAIDERIO);
+            if (wp && rio) {
+                both++;
+            } else if (wp) {
+                wpOnly++;
+            } else if (rio) {
+                rioOnly++;
+            }
+        }
+        return String.format(
+                "Total **%d** (merged)%n"
+                        + "• WoWProgress fetch: **%d** (%s)%n"
+                        + "• Raider.IO fetch: **%d** (%s)%n"
+                        + "• WP only / RIO only / Both: **%d** / **%d** / **%d**",
+                merged.size(),
+                wpFetched, wpOk ? "ok" : "fallback",
+                rioFetched, rioOk ? "ok" : "fallback",
+                wpOnly, rioOnly, both);
     }
 
     private List<CharacterInfo> resolveSourcePart(

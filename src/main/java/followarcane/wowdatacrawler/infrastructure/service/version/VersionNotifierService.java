@@ -73,7 +73,10 @@ public class VersionNotifierService {
         return payload.toString();
     }
 
-    public void sendHealthCheck(boolean isSuccess, int playerCount, String errorMessage) {
+    /**
+     * @param message success body (source breakdown) or failure reason
+     */
+    public void sendHealthCheck(boolean isSuccess, String message) {
         if (!StringUtils.hasText(healthCheckUrl)) {
             return;
         }
@@ -81,11 +84,11 @@ public class VersionNotifierService {
         JSONObject embed = new JSONObject();
         if (isSuccess) {
             embed.put("title", "🟢 Crawl Successful");
-            embed.put("description", String.format("Total %d player(s) processed.", playerCount));
+            embed.put("description", message != null ? message : "OK");
             embed.put("color", 65280);
         } else {
             embed.put("title", "🔴 Crawl Failed");
-            embed.put("description", "Error: " + errorMessage);
+            embed.put("description", "Error: " + (message != null ? message : "unknown"));
             embed.put("color", 16711680);
         }
 

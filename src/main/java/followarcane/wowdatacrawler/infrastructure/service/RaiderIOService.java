@@ -79,7 +79,7 @@ public class RaiderIOService {
                 .queryParam("region", info.getRegion())
                 .queryParam("realm", info.getRealm())
                 .queryParam("name", info.getName())
-                .queryParam("fields", "raid_progression")
+                .queryParam("fields", "raid_progression,gear")
                 .build()
                 .encode()
                 .toUri();
@@ -98,6 +98,7 @@ public class RaiderIOService {
 
                 Map<String, Object> responseBodyMap = objectMapper.readValue(body, new TypeReference<Map<String, Object>>() {
                 });
+                applyEquippedItemLevel(info, responseBodyMap);
                 Object raidProgressionNode = responseBodyMap.get("raid_progression");
                 if (raidProgressionNode != null) {
                     Map<String, Map<String, Object>> raidProgressionMap = objectMapper.convertValue(
@@ -122,6 +123,34 @@ public class RaiderIOService {
             log.error("Failed to fetch Raider.IO for {} — {}", info.getName(), uri, e);
         }
         return partialData;
+    }
+
+    /**
+     * Fill CharacterInfo.itemLevel from RIO profile gear when LFG feed left it blank
+     * (common for WoWProgress-only rows).
+     */
+    @SuppressWarnings("unchecked")
+    private static void applyEquippedItemLevel(CharacterInfo info, Map<String, Object> body) {
+        if (info.getItemLevel() != null && !info.getItemLevel().isBlank()) {
+            return;
+        }
+        Object gearNode = body.get("gear");
+        if (!(gearNode instanceof Map)) {
+            return;
+        }
+        Map<String, Object> gear = (Map<String, Object>) gearNode;
+        Object ilvl = gear.get("item_level_equipped");
+        if (ilvl == null) {
+            ilvl = gear.get("itemLevelEquipped");
+        }
+        if (ilvl instanceof Number && ((Number) ilvl).intValue() > 0) {
+            info.setItemLevel(String.valueOf(((Number) ilvl).intValue()));
+        } else if (ilvl instanceof String) {
+            String s = ((String) ilvl).trim();
+            if (!s.isEmpty() && !"0".equals(s)) {
+                info.setItemLevel(s);
+            }
+        }
     }
 
     private String formatRaidName(String raidKey) {

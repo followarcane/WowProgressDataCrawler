@@ -29,6 +29,10 @@ public class CharacterInfo {
     private String commentary;
     private String languages;
 
+    /** LFG list origin — WOWPROGRESS today; RAIDERIO when Faz E lands. */
+    @Column(length = 32)
+    private String source;
+
     @JsonIgnore
     private boolean isRussian = false;
 

@@ -79,8 +79,9 @@ RaiderIoLfgFetcher ──┘
 
 **E2 — API (bot kırılmasın — additive)**
 
-- [ ] `latest-lfg` response’a opsiyonel: `source`, `sources`, `raiderIoUrl`, `wowProgressUrl`
-- [ ] Eski alanlar aynen kalsın
+- [x] `source` alanı (`WOWPROGRESS` | `RAIDERIO`) — entity + `latest-lfg` response
+- [ ] `sources[]`, `raiderIoUrl`, `wowProgressUrl` (multi-source gelince)
+- [x] Eski alanlar aynen kaldı
 
 **E3 — Operasyon**
 

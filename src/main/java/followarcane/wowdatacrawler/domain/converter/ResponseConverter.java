@@ -53,6 +53,7 @@ public class ResponseConverter {
                 .raidProgressions(raidProgressions)
                 .commentary(characterInfo.getCommentary())
                 .languages(characterInfo.getLanguages())
+                .source(characterInfo.getSource() != null ? characterInfo.getSource() : LfgSource.WOWPROGRESS.name())
                 .bossRanks(bossRanks)
                 .warcraftLogsData(warcraftLogsDataResponse)
                 .build();

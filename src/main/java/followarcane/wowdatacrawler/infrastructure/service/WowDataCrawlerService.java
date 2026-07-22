@@ -1,6 +1,7 @@
 package followarcane.wowdatacrawler.infrastructure.service;
 
 import followarcane.wowdatacrawler.domain.model.CharacterInfo;
+import followarcane.wowdatacrawler.domain.model.LfgSource;
 import followarcane.wowdatacrawler.domain.model.RaiderIOData;
 import followarcane.wowdatacrawler.infrastructure.service.repoService.CharacterInfoService;
 import followarcane.wowdatacrawler.infrastructure.service.version.VersionNotifierService;
@@ -200,6 +201,7 @@ public class WowDataCrawlerService {
                 .region(region.name())
                 .realm(realm)
                 .ranking(characterScore)
+                .source(LfgSource.WOWPROGRESS.name())
                 .isRussian(regionFullName.contains("(RU)"))
                 .build();
     }

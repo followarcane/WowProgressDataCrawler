@@ -37,7 +37,11 @@ out/
 .vscode/
 
 ### Application Specific ###
+.env
+*.log
 version.txt
+prod-from-server.jar
+*.jar.bak
 /src/main/resources/application-local.yml
 /build/resources/main/application.yml
-/build/resources/main/application-local.yml 
+/build/resources/main/application-local.yml

@@ -1,0 +1,97 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-wowdatacrawler
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: followarcane/wowprogressdatacrawler
+
+jobs:
+  build-and-deploy:
+    name: Build image + Deploy
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Upload compose + deploy script
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "docker-compose.yml,scripts/deploy.sh"
+          target: "/root/projects/wowdatacrawler"
+          strip_components: 0
+
+      - name: Deploy on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          WDC_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          WDC_DB_URL: ${{ secrets.WDC_DB_URL }}
+          WDC_DB_USER: ${{ secrets.WDC_DB_USER }}
+          WDC_DB_PASSWORD: ${{ secrets.WDC_DB_PASSWORD }}
+          WDC_BASIC_USER: ${{ secrets.WDC_BASIC_USER }}
+          WDC_BASIC_PASSWORD: ${{ secrets.WDC_BASIC_PASSWORD }}
+          WDC_WCL_CLIENT_ID: ${{ secrets.WDC_WCL_CLIENT_ID }}
+          WDC_WCL_CLIENT_SECRET: ${{ secrets.WDC_WCL_CLIENT_SECRET }}
+          WDC_GOOGLE_API_KEY: ${{ secrets.WDC_GOOGLE_API_KEY }}
+          WDC_DISCORD_WEBHOOK_URL: ${{ secrets.WDC_DISCORD_WEBHOOK_URL }}
+          WDC_DISCORD_HEALTH_CHECK_URL: ${{ secrets.WDC_DISCORD_HEALTH_CHECK_URL }}
+          WDC_APP_VERSION: ${{ github.sha }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: WDC_IMAGE,WDC_DB_URL,WDC_DB_USER,WDC_DB_PASSWORD,WDC_BASIC_USER,WDC_BASIC_PASSWORD,WDC_WCL_CLIENT_ID,WDC_WCL_CLIENT_SECRET,WDC_GOOGLE_API_KEY,WDC_DISCORD_WEBHOOK_URL,WDC_DISCORD_HEALTH_CHECK_URL,WDC_APP_VERSION,GHCR_TOKEN,GHCR_USER
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -e
+            mkdir -p /root/projects/wowdatacrawler
+            # scp scripts/deploy.sh → .../scripts/deploy.sh
+            chmod +x /root/projects/wowdatacrawler/scripts/deploy.sh
+            bash /root/projects/wowdatacrawler/scripts/deploy.sh

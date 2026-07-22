@@ -1,0 +1,35 @@
+# Production — app only. Postgres host'ta kalır (mevcut wowdatacrawler DB).
+# Bot erişimi: 127.0.0.1:8080
+name: wowdatacrawler
+
+services:
+  app:
+    image: ${WDC_IMAGE:-ghcr.io/followarcane/wowprogressdatacrawler:latest}
+    container_name: wowdatacrawler
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - wdc_version:/var/lib/wowdatacrawler
+    environment:
+      WDC_VERSION_FILE: /var/lib/wowdatacrawler/version.txt
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf -u \"$$WDC_BASIC_USER:$$WDC_BASIC_PASSWORD\" http://127.0.0.1:8080/api/v1/wdc/latest-lfg >/dev/null || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  wdc_version:

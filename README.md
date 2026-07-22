@@ -1,59 +1,148 @@
 # WowProgressDataCrawler
 
-**This project is an open-source service designed for use by [Azerite.app](https://azerite.app).**
+[Azerite.app](https://azerite.app) için LFG (looking-for-guild) veri servisi.
 
-## Introduction
+WoWProgress’ten LFG listesini scrape eder, Raider.IO ve WarcraftLogs ile zenginleştirir, PostgreSQL’de tutar. Discord bot bu veriyi `GET /api/v1/wdc/latest-lfg` ile çeker.
 
-WowProgressDataCrawler is a web application built using Java 17, Jakarta EE, Spring Data JPA, Spring MVC, Lombok, and Jsoup. The application is designed to scrape character data from wowprogress.com, parse it, and update a list that can be reused.
+Yol haritası: [ROADMAP.md](./ROADMAP.md) · Deploy: [DEPLOY.md](./DEPLOY.md) (Docker + GHCR)
 
-## Key Features
+---
 
-- Extract character data from WowProgress.com
-- Parsing the extracted webpage to obtain character details such as name, guild, realm, and character score.
-- Logging the obtained information
-- Transforming the parsed data into a list of `CharacterInfo` objects
-- Keeping the data on an up-to-date list and tracking changes
-- Logging of HTTP requests and responses
-
-## Technologies Used
-
-- [Java 17](https://openjdk.java.net/projects/jdk/17/)
-- [Jakarta EE with jakarta imports](https://jakarta.ee/)
-- [Spring Data JPA](https://spring.io/projects/spring-data-jpa)
-- [Spring MVC](https://spring.io/projects/spring-mvc)
-- [Lombok](https://projectlombok.org/)
-- [Jsoup](https://jsoup.org/)
-
-## Security
-
-To protect the data and maintain the integrity of the service, the WowProgressDataCrawler incorporates a robust security structure. 
-
-Before any request is processed, the service verifies the client's authentication by applying the HTTP Basic authentication scheme. Incoming requests must carry valid credentials in the Authorization header of the HTTP request. Any request that doesn't pass this authentication check is immediately rejected, ensuring that only authorized clients can access the controller services.
-
-Additionally, input validation is performed on receiving each request, which ensures that the received inputs do not carry any malicious intent that might harm the service or compromise the data. By validating inputs, the service shields itself against several common forms of attacks, including SQL injection and XSS attacks. 
-
-In situations where sensitive data is stored, advanced encryption schemes are applied to the data before storing them in the databases. This practice further secures the data and prevents it from being accessed or understood even when the data or the database gets compromised in any way.
-
-## How to Run
-
-1. Clone this repository
-2. Navigate to the project directory
-3. Run `mvn spring-boot:run` to start the application
-
-## Making a `latest-lfg` Request
-
-Once your server is up and running, a `latest-lfg` request can be made from your command line using `cURL` or from a REST Client like Postman.
-
-Here's an example of the command you'll run on your terminal to simulate the request:
+## Rol (ekosistem)
 
 ```
-curl -X GET http://localhost:8080/api/v1/wdc/latest-lfg
+WowProgress ──► DataCrawler (:8080, DB: wowdatacrawler)
+                      │
+                      │  GET /api/v1/wdc/latest-lfg  (HTTP Basic)
+                      ▼
+             Discord Bot (:1905) ──► Discord kanalları
+                      │
+                      ▼
+               Frontend (azerite.app)
 ```
 
-This command fires a `GET` request to your server running locally at port 8080, and specifically to the endpoint `/api/v1/wdc/latest-lfg`. This `latest-lfg` request returns a list of the latest Looking For Group (LFG) postings.
+Ortak PostgreSQL yok; sözleşme = HTTP JSON + Basic auth.
 
-Note: Ensure to replace `http://localhost:8080` with your server's appropriate address and port if it is different.
+| Repo | Rol |
+|------|-----|
+| **Bu repo** | Scrape + enrich + LFG API |
+| [wow-lfg-discord-bot](https://github.com/followarcane/wow-lfg-discord-bot) | Poll → filtre → Discord embed |
+| [wow-discord-bot-frontend](https://github.com/followarcane/wow-discord-bot-frontend) | Dashboard |
 
-## Future Plans
+---
 
-We are continuously working to add more features, enhance the existing ones, and rectify any bugs. 
+## Stack
+
+- Java 17
+- Spring Boot 2.6.4 (Gradle)
+- Spring Data JPA + PostgreSQL
+- Spring Security (HTTP Basic)
+- Jsoup (WoWProgress HTML)
+- Raider.IO Character Profile API (enrich)
+- WarcraftLogs API (enrich)
+
+---
+
+## Ne yapıyor?
+
+1. **~5 dakikada bir** WoWProgress LFG sayfasını scrape eder (`properties.wowprogress.url`, limit config’de).
+2. Liste değiştiyse DB’yi temizleyip yeniden yazar; her karakter için:
+   - Raider.IO profil / raid progression
+   - WarcraftLogs ranking
+   - WoWProgress karakter sayfasından commentary + languages
+3. **`GET /api/v1/wdc/latest-lfg`** — kayıtlı karakter listesini JSON döner (bot tüketir).
+
+> Raider.IO bugün **LFG listesi kaynağı değil**; sadece enrich. Multi-source LFG için [ROADMAP.md](./ROADMAP.md) Faz E.
+
+---
+
+## API
+
+### `GET /api/v1/wdc/latest-lfg`
+
+- **Auth:** HTTP Basic (`ROLE_USER` veya `ROLE_ADMIN`)
+- **Port:** `8080`
+
+```bash
+curl -u 'USER:PASSWORD' http://127.0.0.1:8080/api/v1/wdc/latest-lfg
+```
+
+Örnek alanlar (özet): `name`, `guild`, `region`, `realm`, `iLevel`, `commentary`, `languages`, `raiderIOData`, `raidProgressions`, `warcraftLogsData`, `bossRanks`.
+
+Admin user endpoint’leri (`/api/v1/user/**`) ayrıca `ROLE_ADMIN` ister.
+
+---
+
+## Lokal çalıştırma
+
+### 1. Postgres
+
+```bash
+cd docker && docker compose up -d
+```
+
+Compose varsayılanı: DB `wowdatacrawler`, user `postgres`, password `pass`, port `5432`.
+
+### 2. Config (env first)
+
+```bash
+cp .env.example .env
+# WCL / Discord / Basic değerlerini doldur
+set -a && source .env && set +a
+```
+
+Alternatif: `application-local.yml.example` → `src/main/resources/application-local.yml` (gitignore’lu), sonra:
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+| Env | Açıklama |
+|-----|----------|
+| `WDC_DB_*` | JDBC |
+| `WDC_BASIC_USER` / `WDC_BASIC_PASSWORD` | API Basic (bot ile aynı); boş DB’de seeder bunlardan admin oluşturur |
+| `WDC_WCL_CLIENT_ID` / `WDC_WCL_CLIENT_SECRET` | WarcraftLogs |
+| `WDC_RAIDERIO_URL` | Profile enrich base |
+| `WDC_DISCORD_WEBHOOK_URL` / `WDC_DISCORD_HEALTH_CHECK_URL` | Alert (opsiyonel) |
+| `WDC_VERSION_FILE` | Varsayılan `./version.txt` |
+
+Local örnek Basic: `.env.example` içinde `pyro`/`pyro` — **prod’da kullanma**.
+
+### 3. Çalıştır
+
+```bash
+./gradlew bootRun
+```
+
+JAR:
+
+```bash
+./gradlew clean bootJar
+java -jar build/libs/WowProgressDataCrawler-0.0.1-SNAPSHOT.jar
+```
+
+---
+
+## Proje yapısı (özet)
+
+```
+api/v1/controller/     → WowDataCrawlerController, AdminController
+domain/model/          → CharacterInfo, RaiderIOData, WarcraftLogsData, …
+infrastructure/service → WowDataCrawlerService, RaiderIOService, WarcraftLogsService
+security/              → Basic auth
+docker/                → Postgres compose
+```
+
+---
+
+## Güvenlik notları
+
+- LFG API Basic auth ile korunur; crawler prod’da **dışarı açılmamalı** (`127.0.0.1:8080`).
+- Secret’lar `.env` / GitHub Secrets — JAR içine gömme.
+- Prod: `main` → GHCR image → `docker compose up -d` — [DEPLOY.md](./DEPLOY.md).
+
+---
+
+## Lisans
+
+[LICENSE](./LICENSE)

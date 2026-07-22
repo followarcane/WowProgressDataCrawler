@@ -11,7 +11,7 @@ import java.nio.file.StandardOpenOption;
 @Service
 public class VersionStorageService {
 
-    @Value("${properties.app.version-file-path}")
+    @Value("${properties.app.version-file-path:./version.txt}")
     private String versionFilePath;
 
     public String getLastVersion() {
@@ -29,7 +29,10 @@ public class VersionStorageService {
     public void saveCurrentVersion(String version) {
         try {
             Path versionFile = Paths.get(versionFilePath);
-            Files.createDirectories(versionFile.getParent());
+            Path parent = versionFile.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
             Files.writeString(versionFile, version, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (Exception e) {
             e.printStackTrace();

@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 
 @Service
@@ -24,10 +25,10 @@ public class VersionNotifierService {
     @Value("${properties.app.version}")
     private String currentVersion;
 
-    @Value("${properties.app.discord.webhook-url}")
+    @Value("${properties.app.discord.webhook-url:}")
     private String discordWebhookUrl;
 
-    @Value("${properties.app.discord.health-check-url}")
+    @Value("${properties.app.discord.health-check-url:}")
     private String healthCheckUrl;
 
     private final VersionStorageService versionStorage;
@@ -43,6 +44,11 @@ public class VersionNotifierService {
     }
 
     private void sendDiscordNotification(String newVersion, String oldVersion) {
+        if (!StringUtils.hasText(discordWebhookUrl)) {
+            log.debug("Discord webhook URL empty — skipping version notification");
+            return;
+        }
+
         String message = createDiscordEmbedMessage(newVersion, oldVersion);
 
         RestTemplate restTemplate = new RestTemplate();
@@ -81,6 +87,10 @@ public class VersionNotifierService {
     }
 
     public void sendHealthCheck(boolean isSuccess, int playerCount, String errorMessage) {
+        if (!StringUtils.hasText(healthCheckUrl)) {
+            return;
+        }
+
         JSONObject embed = new JSONObject();
         if (isSuccess) {
             embed.put("title", "🟢 Crawl Successful");
@@ -107,6 +117,10 @@ public class VersionNotifierService {
     }
 
     private void sendToDiscord(String webhookUrl, String message) {
+        if (!StringUtils.hasText(webhookUrl)) {
+            return;
+        }
+
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         headers.set("Content-Type", "application/json");

@@ -1,27 +1,44 @@
-  properties:
-    wowprogress:
-      url: "https://www.wowprogress.com/gearscore/?lfg=1&sortby=ts"
-      limit: 10
-    google:
-      api:
-        key: URKEYHERE
-    raiderio:
-      url: "https://raider.io/api/v1/characters/profile"
+spring:
+  application:
+    name: wow-data-crawler
+  datasource:
+    url: ${WDC_DB_URL:jdbc:postgresql://localhost:5432/wowdatacrawler}
+    username: ${WDC_DB_USER:postgres}
+    password: ${WDC_DB_PASSWORD:pass}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    clean-disabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${WDC_JWT_JWK_SET_URI:https://example.com/.well-known/jwks.json}
 
+properties:
+  wowprogress:
+    url: ${WDC_WOWPROGRESS_URL:https://www.wowprogress.com/gearscore/?lfg=1&sortby=ts}
+    limit: ${WDC_WOWPROGRESS_LIMIT:10}
+  google:
+    api:
+      key: ${WDC_GOOGLE_API_KEY:}
+  raiderio:
+    url: ${WDC_RAIDERIO_URL:https://raider.io/api/v1/characters/profile}
+  warcraftlogs:
+    clientId: ${WDC_WCL_CLIENT_ID:}
+    clientSecret: ${WDC_WCL_CLIENT_SECRET:}
+    tokenUrl: ${WDC_WCL_TOKEN_URL:https://www.warcraftlogs.com/oauth/token}
+    url: ${WDC_WCL_API_URL:https://www.warcraftlogs.com/api/v2/client}
+  app:
+    version: ${WDC_APP_VERSION:0.0.1-SNAPSHOT}
+    version-file-path: ${WDC_VERSION_FILE:./version.txt}
+    discord:
+      webhook-url: ${WDC_DISCORD_WEBHOOK_URL:}
+      health-check-url: ${WDC_DISCORD_HEALTH_CHECK_URL:}
 
-  spring:
-    datasource:
-      url: jdbc:postgresql://localhost:5432/wowdatacrawler
-      username: postgres
-      password: pass
-    jpa:
-      hibernate:
-        ddl-auto: validate
-    flyway:
-      enabled: true
-      clean-disabled: true
-    security:
-      oauth2:
-        resourceserver:
-          jwt:
-            jwk-set-uri: https://example.com/.well-known/jwks.json
+wdc:
+  basic:
+    username: ${WDC_BASIC_USER:}
+    password: ${WDC_BASIC_PASSWORD:}

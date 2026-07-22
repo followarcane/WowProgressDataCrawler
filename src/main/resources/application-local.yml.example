@@ -1,0 +1,28 @@
+# Copy to src/main/resources/application-local.yml (gitignored).
+# Activate with: ./gradlew bootRun --args='--spring.profiles.active=local'
+# Prefer .env / environment variables when possible; this file is for IDE convenience.
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wowdatacrawler
+    username: postgres
+    password: pass
+
+properties:
+  google:
+    api:
+      key: "REPLACE_ME"
+  warcraftlogs:
+    clientId: "REPLACE_ME"
+    clientSecret: "REPLACE_ME"
+  app:
+    version: "0.0.1-local"
+    version-file-path: "./version.txt"
+    discord:
+      webhook-url: ""
+      health-check-url: ""
+
+wdc:
+  basic:
+    username: pyro
+    password: pyro

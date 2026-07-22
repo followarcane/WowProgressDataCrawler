@@ -81,8 +81,9 @@ jobs:
           WDC_DISCORD_WEBHOOK_URL: ${{ secrets.WDC_DISCORD_WEBHOOK_URL }}
           WDC_DISCORD_HEALTH_CHECK_URL: ${{ secrets.WDC_DISCORD_HEALTH_CHECK_URL }}
           WDC_APP_VERSION: ${{ github.sha }}
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
-          GHCR_USER: ${{ secrets.GHCR_USER }}
+          # GHCR package private → VPS needs login. Prefer long-lived secret; else job token.
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || github.token }}
+          GHCR_USER: ${{ secrets.GHCR_USER || github.actor }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: root

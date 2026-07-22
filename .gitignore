@@ -41,6 +41,7 @@ out/
 *.log
 version.txt
 prod-from-server.jar
+.rotate-tmp
 *.jar.bak
 /src/main/resources/application-local.yml
 /build/resources/main/application.yml

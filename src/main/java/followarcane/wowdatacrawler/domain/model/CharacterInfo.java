@@ -2,12 +2,14 @@ package followarcane.wowdatacrawler.domain.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import java.util.List;
 
 @AllArgsConstructor
 @NoArgsConstructor
-@EqualsAndHashCode
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Builder
 @Data
 @Entity(name = "character_info")
@@ -15,6 +17,7 @@ import java.util.List;
 public class CharacterInfo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @EqualsAndHashCode.Include
     private Long id;
 
     private String name;
@@ -29,17 +32,19 @@ public class CharacterInfo {
     @JsonIgnore
     private boolean isRussian = false;
 
-    @OneToOne(cascade = CascadeType.ALL)
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "raider_io_data_id", referencedColumnName = "id")
     private RaiderIOData raiderIOData;
 
-    @OneToMany(mappedBy = "characterInfo", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "characterInfo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<RaidProgression> raidProgressions;
 
-    @OneToOne(cascade = CascadeType.ALL)
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "warcraft_logs_data_id", referencedColumnName = "id")
     private WarcraftLogsData warcraftLogsData;
 
-    @OneToMany(mappedBy = "characterInfo", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "characterInfo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<BossRank> bossRanks;
 }

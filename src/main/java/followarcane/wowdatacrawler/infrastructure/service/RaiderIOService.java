@@ -8,7 +8,6 @@ import followarcane.wowdatacrawler.domain.model.RaidProgression;
 import followarcane.wowdatacrawler.domain.model.RaiderIOData;
 import followarcane.wowdatacrawler.infrastructure.repository.RaiderIODataRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,17 +30,20 @@ import java.util.Map;
 public class RaiderIOService {
 
     private final RaiderIODataRepository raiderIODataRepository;
-    private final TranslationService translationService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     @Value("${properties.raiderio.url}")
     private String raiderIOUrl;
 
-    // Mevcut season tierleri
+    @Value("${properties.raiderio.delay-ms:150}")
+    private long requestDelayMs;
+
     private static final List<String> CURRENT_RAIDS = Arrays.asList(
             "tier-mn-1"
     );
 
-    // Tier key -> okunabilir isim eşlemesi
     private static final Map<String, String> RAID_NAME_MAP = Map.of(
             "tier-mn-1", "VS/DR/MQD"
     );
@@ -60,34 +62,23 @@ public class RaiderIOService {
         int heroicKills = (int) raidData.get("heroic_bosses_killed");
         int normalKills = (int) raidData.get("normal_bosses_killed");
 
-        // Önce Mythic kontrol
         if (mythicKills > 0) {
             return String.format("%d/%dM", mythicKills, totalBosses);
         }
-
-        // Sonra Heroic kontrol
         if (heroicKills > 0) {
             return String.format("%d/%dH", heroicKills, totalBosses);
         }
-
-        // En son Normal kontrol
         if (normalKills > 0) {
             return String.format("%d/%dN", normalKills, totalBosses);
         }
-
-        // Hiç kill yoksa 0/totalBossesN formatında döndür
         return String.format("0/%dN", totalBosses);
     }
 
-    @SneakyThrows
     public RaiderIOData fetchRaiderIOData(CharacterInfo info) {
-        String realm = info.getRealm();
-        String name = info.getName();
-
         URI uri = UriComponentsBuilder.fromHttpUrl(raiderIOUrl)
                 .queryParam("region", info.getRegion())
-                .queryParam("realm", realm)
-                .queryParam("name", name)
+                .queryParam("realm", info.getRealm())
+                .queryParam("name", info.getName())
                 .queryParam("fields", "raid_progression")
                 .build()
                 .encode()
@@ -99,41 +90,52 @@ public class RaiderIOService {
         partialData.setRealm(info.getRealm());
 
         try {
-            RestTemplate restTemplate = new RestTemplate();
             ResponseEntity<String> response = restTemplate.getForEntity(uri, String.class);
 
             if (response.getStatusCodeValue() == 200 && response.hasBody()) {
-                ObjectMapper mapper = new ObjectMapper();
-                mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                partialData = mapper.readValue(response.getBody(), RaiderIOData.class);
+                String body = response.getBody();
+                partialData = objectMapper.readValue(body, RaiderIOData.class);
 
-                Map<String, Object> responseBodyMap = mapper.readValue(response.getBody(), new TypeReference<Map<String, Object>>() {
+                Map<String, Object> responseBodyMap = objectMapper.readValue(body, new TypeReference<Map<String, Object>>() {
                 });
-                String raidProgressionJson = mapper.writeValueAsString(responseBodyMap.get("raid_progression"));
+                Object raidProgressionNode = responseBodyMap.get("raid_progression");
+                if (raidProgressionNode != null) {
+                    Map<String, Map<String, Object>> raidProgressionMap = objectMapper.convertValue(
+                            raidProgressionNode, new TypeReference<Map<String, Map<String, Object>>>() {
+                            });
 
-                Map<String, Map<String, Object>> raidProgressionMap = mapper.readValue(raidProgressionJson, new TypeReference<Map<String, Map<String, Object>>>() {
-                });
-
-                List<RaidProgression> raidProgressions = new ArrayList<>();
-                for (Map.Entry<String, Map<String, Object>> entry : raidProgressionMap.entrySet()) {
-                    if (CURRENT_RAIDS.contains(entry.getKey())) {
-                        RaidProgression raidProgression = new RaidProgression();
-                        raidProgression.setRaidName(formatRaidName(entry.getKey()));
-                        raidProgression.setSummary(calculateBestProgression(entry.getValue()));
-                        raidProgression.setCharacterInfo(info);
-                        raidProgressions.add(raidProgression);
+                    List<RaidProgression> raidProgressions = new ArrayList<>();
+                    for (Map.Entry<String, Map<String, Object>> entry : raidProgressionMap.entrySet()) {
+                        if (CURRENT_RAIDS.contains(entry.getKey())) {
+                            RaidProgression raidProgression = new RaidProgression();
+                            raidProgression.setRaidName(formatRaidName(entry.getKey()));
+                            raidProgression.setSummary(calculateBestProgression(entry.getValue()));
+                            raidProgression.setCharacterInfo(info);
+                            raidProgressions.add(raidProgression);
+                        }
                     }
+                    info.setRaidProgressions(raidProgressions);
                 }
-                info.setRaidProgressions(raidProgressions);
-                Thread.sleep(300);
+                sleepQuietly(requestDelayMs);
             }
         } catch (RestClientException | IOException e) {
-            log.error("Failed to fetch data from Raider IO for character: " + info.getName() + ". \nRequest URI: " + uri, e);
+            log.error("Failed to fetch Raider.IO for {} — {}", info.getName(), uri, e);
         }
         return partialData;
     }
 
     private String formatRaidName(String raidKey) {
         return RAID_NAME_MAP.getOrDefault(raidKey, raidKey);
+    }
+
+    private static void sleepQuietly(long ms) {
+        if (ms <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

@@ -6,7 +6,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -19,7 +18,6 @@ import org.springframework.web.client.RestTemplate;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Profile("!docker-local")
 public class VersionNotifierService {
 
     @Value("${properties.app.version}")
@@ -32,6 +30,7 @@ public class VersionNotifierService {
     private String healthCheckUrl;
 
     private final VersionStorageService versionStorage;
+    private final RestTemplate restTemplate;
 
     @EventListener(ApplicationReadyEvent.class)
     public void notifyVersionChange() {
@@ -50,26 +49,15 @@ public class VersionNotifierService {
         }
 
         String message = createDiscordEmbedMessage(newVersion, oldVersion);
-
-        RestTemplate restTemplate = new RestTemplate();
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("Content-Type", "application/json");
-
-        HttpEntity<String> entity = new HttpEntity<>(message, headers);
-        ResponseEntity<String> response = restTemplate.exchange(discordWebhookUrl, HttpMethod.POST, entity, String.class);
-
-        if (response.getStatusCode().is2xxSuccessful()) {
-            log.info("Version change notification sent to Discord: {} -> {}", oldVersion, newVersion);
-        } else {
-            log.error("Failed to send version change notification to Discord. Response: {}", response.getBody());
-        }
+        sendToDiscord(discordWebhookUrl, message);
+        log.info("Version change notification sent to Discord: {} -> {}", oldVersion, newVersion);
     }
 
     private String createDiscordEmbedMessage(String newVersion, String oldVersion) {
-        // Embed message fields
         JSONObject embed = new JSONObject();
         embed.put("title", "Deployment Notification");
-        embed.put("description", String.format("Data crawler service has been updated from version **%s** to **%s**.", oldVersion, newVersion));
+        embed.put("description", String.format(
+                "Data crawler service has been updated from version **%s** to **%s**.", oldVersion, newVersion));
         embed.put("color", 65280);
 
         JSONObject footer = new JSONObject();
@@ -82,7 +70,6 @@ public class VersionNotifierService {
 
         JSONObject payload = new JSONObject();
         payload.put("embeds", embeds);
-
         return payload.toString();
     }
 
@@ -95,11 +82,11 @@ public class VersionNotifierService {
         if (isSuccess) {
             embed.put("title", "🟢 Crawl Successful");
             embed.put("description", String.format("Total %d player(s) processed.", playerCount));
-            embed.put("color", 65280); // Green
+            embed.put("color", 65280);
         } else {
             embed.put("title", "🔴 Crawl Failed");
             embed.put("description", "Error: " + errorMessage);
-            embed.put("color", 16711680); // Red
+            embed.put("color", 16711680);
         }
 
         JSONObject footer = new JSONObject();
@@ -112,7 +99,6 @@ public class VersionNotifierService {
 
         JSONObject payload = new JSONObject();
         payload.put("embeds", embeds);
-
         sendToDiscord(healthCheckUrl, payload.toString());
     }
 
@@ -120,16 +106,16 @@ public class VersionNotifierService {
         if (!StringUtils.hasText(webhookUrl)) {
             return;
         }
-
-        RestTemplate restTemplate = new RestTemplate();
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("Content-Type", "application/json");
-
-        HttpEntity<String> entity = new HttpEntity<>(message, headers);
-        ResponseEntity<String> response = restTemplate.exchange(webhookUrl, HttpMethod.POST, entity, String.class);
-
-        if (!response.getStatusCode().is2xxSuccessful()) {
-            log.error("Failed to send Discord notification. Response: {}", response.getBody());
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("Content-Type", "application/json");
+            HttpEntity<String> entity = new HttpEntity<>(message, headers);
+            ResponseEntity<String> response = restTemplate.exchange(webhookUrl, HttpMethod.POST, entity, String.class);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                log.error("Failed to send Discord notification. Response: {}", response.getBody());
+            }
+        } catch (Exception e) {
+            log.error("Failed to send Discord notification: {}", e.getMessage());
         }
     }
 }

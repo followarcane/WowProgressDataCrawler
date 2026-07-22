@@ -9,8 +9,7 @@ spring:
     hibernate:
       ddl-auto: validate
   flyway:
-    enabled: true
-    clean-disabled: true
+    enabled: false
   security:
     oauth2:
       resourceserver:
@@ -21,11 +20,11 @@ properties:
   wowprogress:
     url: ${WDC_WOWPROGRESS_URL:https://www.wowprogress.com/gearscore/?lfg=1&sortby=ts}
     limit: ${WDC_WOWPROGRESS_LIMIT:10}
-  google:
-    api:
-      key: ${WDC_GOOGLE_API_KEY:}
+    crawl-delay-ms: ${WDC_CRAWL_DELAY_MS:300000}
+    character-delay-ms: ${WDC_CHARACTER_DELAY_MS:500}
   raiderio:
     url: ${WDC_RAIDERIO_URL:https://raider.io/api/v1/characters/profile}
+    delay-ms: ${WDC_RAIDERIO_DELAY_MS:150}
   warcraftlogs:
     clientId: ${WDC_WCL_CLIENT_ID:}
     clientSecret: ${WDC_WCL_CLIENT_SECRET:}

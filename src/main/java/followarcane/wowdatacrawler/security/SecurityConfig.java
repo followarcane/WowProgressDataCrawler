@@ -25,8 +25,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         http.addFilterBefore(requestResponseLoggingFilter, UsernamePasswordAuthenticationFilter.class)
                 .csrf().disable()
                 .authorizeRequests()
+                .antMatchers("/health").permitAll()
                 .antMatchers("/api/v1/wdc/**").hasAnyRole(Authorities.USER.name(), Authorities.ADMIN.name())
-                .antMatchers("/api/v1/user/**").hasRole(Authorities.ADMIN.name())
+                .antMatchers("/api/v1/admin/**").hasRole(Authorities.ADMIN.name())
                 .anyRequest().authenticated()
                 .and()
                 .httpBasic();

@@ -9,21 +9,26 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 @Slf4j
 @Component
 public class RequestResponseLoggingFilter extends OncePerRequestFilter {
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String currentUserName = authentication != null ? authentication.getName() : "Anonymous";
-        log.info("User: {}", currentUserName);
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return "/health".equals(path) || path.startsWith("/actuator");
+    }
 
-        log.info("Request  {} : {}", request.getMethod(), request.getRequestURI());
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+        long start = System.currentTimeMillis();
         filterChain.doFilter(request, response);
-        log.info("Response {} : {}", response.getStatus(), response.getContentType());
+        log.debug("HTTP {} {} -> {} ({}ms)",
+                request.getMethod(),
+                request.getRequestURI(),
+                response.getStatus(),
+                System.currentTimeMillis() - start);
     }
 }

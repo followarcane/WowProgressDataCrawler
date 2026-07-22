@@ -2,31 +2,53 @@ package followarcane.wowdatacrawler.infrastructure.service;
 
 import followarcane.wowdatacrawler.domain.model.CharacterInfo;
 import followarcane.wowdatacrawler.domain.model.RaiderIOData;
+import followarcane.wowdatacrawler.infrastructure.repository.RaiderIODataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.MockitoAnnotations;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestTemplate;
 
 import java.lang.reflect.Field;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class RaiderIOServiceTest {
+
+    @Mock
+    private RaiderIODataRepository raiderIODataRepository;
+
+    @Mock
+    private RestTemplate restTemplate;
 
     @InjectMocks
     private RaiderIOService raiderIOService;
 
     @BeforeEach
-    void setUp() throws NoSuchFieldException, IllegalAccessException {
-        MockitoAnnotations.openMocks(this);
-
+    void setUp() throws Exception {
         Field raiderIOUrlField = RaiderIOService.class.getDeclaredField("raiderIOUrl");
         raiderIOUrlField.setAccessible(true);
         raiderIOUrlField.set(raiderIOService, "https://raider.io/api/v1/characters/profile");
+
+        Field delayField = RaiderIOService.class.getDeclaredField("requestDelayMs");
+        delayField.setAccessible(true);
+        delayField.set(raiderIOService, 0L);
     }
 
     @Test
-    void testFetchRaiderIOData_WithSpecialCharacters() {
+    void testFetchRaiderIOData_WithSpecialCharacters_ReturnsPartialOnHttpError() {
+        when(restTemplate.getForEntity(any(), eq(String.class)))
+                .thenThrow(new org.springframework.web.client.RestClientException("network"));
+
         CharacterInfo characterInfo = CharacterInfo.builder()
                 .name("Дреннорец")
                 .region("eu")
@@ -36,5 +58,40 @@ class RaiderIOServiceTest {
         RaiderIOData result = raiderIOService.fetchRaiderIOData(characterInfo);
 
         assertNotNull(result);
+        assertEquals("Дреннорец", result.getName());
+    }
+
+    @Test
+    void testFetchRaiderIOData_ParsesCurrentRaidTier() {
+        String body = """
+                {
+                  "name": "Testchar",
+                  "class": "Warrior",
+                  "race": "Orc",
+                  "raid_progression": {
+                    "tier-mn-1": {
+                      "total_bosses": 8,
+                      "mythic_bosses_killed": 2,
+                      "heroic_bosses_killed": 8,
+                      "normal_bosses_killed": 8
+                    }
+                  }
+                }
+                """;
+        when(restTemplate.getForEntity(any(), eq(String.class)))
+                .thenReturn(new ResponseEntity<>(body, HttpStatus.OK));
+
+        CharacterInfo characterInfo = CharacterInfo.builder()
+                .name("Testchar")
+                .region("eu")
+                .realm("Silvermoon")
+                .build();
+
+        RaiderIOData result = raiderIOService.fetchRaiderIOData(characterInfo);
+
+        assertNotNull(result);
+        assertNotNull(characterInfo.getRaidProgressions());
+        assertEquals(1, characterInfo.getRaidProgressions().size());
+        assertEquals("2/8M", characterInfo.getRaidProgressions().get(0).getSummary());
     }
 }

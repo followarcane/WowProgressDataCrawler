@@ -191,14 +191,14 @@ public class RaiderIoLfgFetcher implements LfgFetcher {
             commentary = commentary.substring(0, 1997) + "..";
         }
 
-        List<String> langs = new ArrayList<>();
-        for (String key : List.of("language_0", "language_1", "language_2")) {
-            String lang = profile.path(key).asText("").trim();
-            if (!lang.isEmpty()) {
-                langs.add(lang);
-            }
-        }
-        String languages = langs.isEmpty() ? "No Languages Available" : String.join(", ", langs);
+        List<String> langs = LfgLanguageMapper.collectNonBlank(
+                profile.path("language_0").asText(""),
+                profile.path("language_1").asText(""),
+                profile.path("language_2").asText(""));
+        String mapped = LfgLanguageMapper.toDisplayCsv(langs);
+        String languages = (mapped == null || mapped.isBlank())
+                ? "No Languages Available"
+                : mapped;
 
         CharacterInfo info = CharacterInfo.builder()
                 .name(name)

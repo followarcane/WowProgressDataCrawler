@@ -19,6 +19,8 @@ public class CharacterInfoResponse {
     private String source;
     /** All discovery sources for this character (deduped). */
     private List<String> sources;
+    /** ISO-8601 when LFG was opened / first seen. */
+    private String lfgOpenedAt;
     private String wowProgressUrl;
     private String raiderIoUrl;
     private RaiderIODataResponse raiderIOData;

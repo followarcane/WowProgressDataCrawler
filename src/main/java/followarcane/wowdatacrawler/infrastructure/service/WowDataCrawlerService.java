@@ -92,6 +92,7 @@ public class WowDataCrawlerService {
             }
 
             List<CharacterInfo> list = lfgMergeService.merge(wpPart, rioPart);
+            LfgSourceSupport.preserveOpenedAt(list, existing);
             log.info("[LFG_CRAWL] Merged snapshot size={} (wpOk={}, rioOk={})", list.size(), wpOk, rioOk);
 
             if (list.isEmpty()) {

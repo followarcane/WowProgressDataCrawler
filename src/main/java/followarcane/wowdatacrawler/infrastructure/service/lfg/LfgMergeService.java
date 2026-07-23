@@ -63,6 +63,7 @@ public class LfgMergeService {
                 .languages(c.getLanguages())
                 .source(c.getSource())
                 .sources(c.getSources())
+                .lfgOpenedAt(c.getLfgOpenedAt())
                 .isRussian(c.isRussian())
                 .build();
     }

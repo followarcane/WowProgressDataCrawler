@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.time.Instant;
 
 /**
  * Raider.IO LFG (recruitment) list fetcher.
@@ -209,10 +210,60 @@ public class RaiderIoLfgFetcher implements LfgFetcher {
                 .ranking(itemLevel)
                 .commentary(commentary)
                 .languages(languages)
+                .lfgOpenedAt(extractOpenedAt(entry, profile))
                 .isRussian(false)
                 .build();
         LfgSourceSupport.applySources(info, LfgSource.RAIDERIO);
         return info;
+    }
+
+    private static Instant extractOpenedAt(JsonNode entry, JsonNode profile) {
+        Instant fromProfile = LfgOpenedAtParser.pickBest(
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "created_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "createdAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "published_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "publishedAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "activated_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "activatedAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "updated_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "updatedAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "timestamp"))
+        );
+        Instant fromEntry = LfgOpenedAtParser.pickBest(
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "created_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "createdAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "published_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "timestamp")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "updated_at"))
+        );
+        // created/published preferred via pickBest (earliest). Prefer created over updated when both exist:
+        Instant created = LfgOpenedAtParser.pickBest(
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "created_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "createdAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "published_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(profile, "publishedAt")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "created_at")),
+                LfgOpenedAtParser.parseFlexible(textOrNull(entry, "published_at"))
+        );
+        if (created != null) {
+            return created;
+        }
+        return LfgOpenedAtParser.pickBest(fromProfile, fromEntry);
+    }
+
+    private static String textOrNull(JsonNode node, String field) {
+        if (node == null || node.isMissingNode()) {
+            return null;
+        }
+        JsonNode v = node.path(field);
+        if (v.isMissingNode() || v.isNull()) {
+            return null;
+        }
+        if (v.isNumber()) {
+            return v.asText();
+        }
+        String t = v.asText(null);
+        return t != null && !t.isBlank() ? t : null;
     }
 
     private static void sleepQuietly(long ms) {

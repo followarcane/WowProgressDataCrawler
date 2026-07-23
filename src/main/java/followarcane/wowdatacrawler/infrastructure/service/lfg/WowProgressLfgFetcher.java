@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -168,10 +169,43 @@ public class WowProgressLfgFetcher implements LfgFetcher {
                 .region(region.name())
                 .realm(realm)
                 .ranking(characterScore)
+                .lfgOpenedAt(extractOpenedAt(row))
                 .isRussian(regionFullName.contains("(RU)"))
                 .build();
         LfgSourceSupport.applySources(info, LfgSource.WOWPROGRESS);
         return info;
+    }
+
+    private Instant extractOpenedAt(Element row) {
+        // Prefer explicit title/datetime attributes (WP often puts absolute time in title)
+        for (Element el : row.select("[title], time[datetime]")) {
+            String datetime = el.hasAttr("datetime") ? el.attr("datetime") : null;
+            Instant fromDt = LfgOpenedAtParser.parseFlexible(datetime);
+            if (fromDt != null) {
+                return fromDt;
+            }
+            Instant fromTitle = LfgOpenedAtParser.parseFlexible(el.attr("title"));
+            if (fromTitle != null) {
+                return fromTitle;
+            }
+            Instant fromText = LfgOpenedAtParser.parseRelative(el.text());
+            if (fromText != null) {
+                return fromText;
+            }
+        }
+        Instant fromRow = LfgOpenedAtParser.parseRelative(row.text());
+        if (fromRow != null) {
+            return fromRow;
+        }
+        // Last cells sometimes hold "2 hours ago"
+        Elements tds = row.select("td");
+        for (int i = tds.size() - 1; i >= 0; i--) {
+            Instant parsed = LfgOpenedAtParser.parseRelative(tds.get(i).text());
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        return null;
     }
 
     private String convertHtmlToText(String html) {

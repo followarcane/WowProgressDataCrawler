@@ -5,11 +5,14 @@ import followarcane.wowdatacrawler.domain.model.LfgSource;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -109,6 +112,29 @@ public final class LfgSourceSupport {
         if ((isBlank(target.getGuild()) || "No Guild".equals(target.getGuild()))
                 && !isBlank(incoming.getGuild())) {
             target.setGuild(incoming.getGuild());
+        }
+        // Keep earliest known open time across sources
+        target.setLfgOpenedAt(LfgOpenedAtParser.pickBest(target.getLfgOpenedAt(), incoming.getLfgOpenedAt()));
+    }
+
+    /**
+     * Carry forward first-seen times across snapshot replace, and default missing to now.
+     */
+    public static void preserveOpenedAt(List<CharacterInfo> incoming, List<CharacterInfo> existing) {
+        Map<String, Instant> prev = new HashMap<>();
+        if (existing != null) {
+            for (CharacterInfo c : existing) {
+                if (c.getLfgOpenedAt() != null) {
+                    prev.put(dedupeKey(c), c.getLfgOpenedAt());
+                }
+            }
+        }
+        Instant now = Instant.now();
+        for (CharacterInfo c : incoming) {
+            Instant fromSource = c.getLfgOpenedAt();
+            Instant fromPrev = prev.get(dedupeKey(c));
+            Instant chosen = LfgOpenedAtParser.pickBest(fromSource, fromPrev);
+            c.setLfgOpenedAt(chosen != null ? chosen : now);
         }
     }
 

@@ -64,6 +64,9 @@ public class ResponseConverter {
                 .languages(characterInfo.getLanguages())
                 .source(primarySource)
                 .sources(sources)
+                .lfgOpenedAt(characterInfo.getLfgOpenedAt() != null
+                        ? characterInfo.getLfgOpenedAt().toString()
+                        : null)
                 .wowProgressUrl(LfgSourceSupport.wowProgressUrl(
                         characterInfo.getRegion(), characterInfo.getRealm(), characterInfo.getName()))
                 .raiderIoUrl(LfgSourceSupport.raiderIoUrl(

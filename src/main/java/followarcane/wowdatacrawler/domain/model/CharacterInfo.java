@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.BatchSize;
 
 import javax.persistence.*;
+import java.time.Instant;
 import java.util.List;
 
 @AllArgsConstructor
@@ -39,6 +40,13 @@ public class CharacterInfo {
     /** CSV of all discovery sources, e.g. WOWPROGRESS,RAIDERIO */
     @Column(length = 64)
     private String sources;
+
+    /**
+     * When the player opened / published Looking-for-Guild (source timestamp when known,
+     * otherwise first time Azerite saw them in the LFG snapshot).
+     */
+    @Column(name = "lfg_opened_at")
+    private Instant lfgOpenedAt;
 
     @JsonIgnore
     private boolean isRussian = false;

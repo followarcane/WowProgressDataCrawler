@@ -79,7 +79,7 @@ public class RaiderIOService {
                 .queryParam("region", info.getRegion())
                 .queryParam("realm", info.getRealm())
                 .queryParam("name", info.getName())
-                .queryParam("fields", "raid_progression,gear")
+                .queryParam("fields", "raid_progression,gear,mythic_plus_scores_by_season:current")
                 .build()
                 .encode()
                 .toUri();
@@ -99,6 +99,7 @@ public class RaiderIOService {
                 Map<String, Object> responseBodyMap = objectMapper.readValue(body, new TypeReference<Map<String, Object>>() {
                 });
                 applyEquippedItemLevel(info, responseBodyMap);
+                applyMythicPlusScore(partialData, responseBodyMap);
                 Object raidProgressionNode = responseBodyMap.get("raid_progression");
                 if (raidProgressionNode != null) {
                     Map<String, Map<String, Object>> raidProgressionMap = objectMapper.convertValue(
@@ -123,6 +124,46 @@ public class RaiderIOService {
             log.error("Failed to fetch Raider.IO for {} — {}", info.getName(), uri, e);
         }
         return partialData;
+    }
+
+    /**
+     * Current-season overall M+ score from {@code mythic_plus_scores_by_season}.
+     */
+    @SuppressWarnings("unchecked")
+    static void applyMythicPlusScore(RaiderIOData data, Map<String, Object> body) {
+        if (data == null || body == null) {
+            return;
+        }
+        Object seasonsNode = body.get("mythic_plus_scores_by_season");
+        if (!(seasonsNode instanceof List<?> seasons) || seasons.isEmpty()) {
+            return;
+        }
+        Object first = seasons.get(0);
+        if (!(first instanceof Map)) {
+            return;
+        }
+        Map<String, Object> season = (Map<String, Object>) first;
+        Object scoresNode = season.get("scores");
+        if (!(scoresNode instanceof Map)) {
+            return;
+        }
+        Map<String, Object> scores = (Map<String, Object>) scoresNode;
+        Object all = scores.get("all");
+        if (all instanceof Number n) {
+            double v = n.doubleValue();
+            if (v > 0) {
+                data.setMythicPlusScore(v);
+            }
+        } else if (all instanceof String s) {
+            try {
+                double v = Double.parseDouble(s.trim());
+                if (v > 0) {
+                    data.setMythicPlusScore(v);
+                }
+            } catch (NumberFormatException ignored) {
+                // leave unset
+            }
+        }
     }
 
     /**

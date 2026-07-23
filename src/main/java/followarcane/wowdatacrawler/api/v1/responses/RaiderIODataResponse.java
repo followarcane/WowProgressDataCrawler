@@ -16,4 +16,6 @@ public class RaiderIODataResponse {
     private String faction;
     private String achievementPoints;
     private String thumbnailUrl;
+    /** Current-season overall Mythic+ score (Raider.IO). */
+    private Double mythicPlusScore;
 }

@@ -61,6 +61,10 @@ public class RaiderIOData {
     @JsonProperty("profile_banner")
     private String profileBanner;
 
+    /** Current-season overall Mythic+ score from Raider.IO (nullable). */
+    @Column(name = "mythic_plus_score")
+    private Double mythicPlusScore;
+
     @Lob
     @Column(columnDefinition = "text")
     private String raidProgressionsJson;

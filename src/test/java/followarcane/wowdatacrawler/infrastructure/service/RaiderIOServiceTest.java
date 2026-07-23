@@ -94,4 +94,44 @@ class RaiderIOServiceTest {
         assertEquals(1, characterInfo.getRaidProgressions().size());
         assertEquals("2/8M", characterInfo.getRaidProgressions().get(0).getSummary());
     }
+
+    @Test
+    void testFetchRaiderIOData_ParsesMythicPlusScore() {
+        String body = """
+                {
+                  "name": "Testchar",
+                  "class": "Warrior",
+                  "race": "Orc",
+                  "mythic_plus_scores_by_season": [
+                    {
+                      "season": "season-tww-3",
+                      "scores": { "all": 3480.5, "dps": 3400.0 }
+                    }
+                  ],
+                  "raid_progression": {
+                    "tier-mn-1": {
+                      "total_bosses": 8,
+                      "mythic_bosses_killed": 2,
+                      "heroic_bosses_killed": 8,
+                      "normal_bosses_killed": 8
+                    }
+                  }
+                }
+                """;
+        when(restTemplate.getForEntity(any(), eq(String.class)))
+                .thenReturn(new ResponseEntity<>(body, HttpStatus.OK));
+
+        CharacterInfo characterInfo = CharacterInfo.builder()
+                .name("Testchar")
+                .region("eu")
+                .realm("Silvermoon")
+                .build();
+
+        RaiderIOData result = raiderIOService.fetchRaiderIOData(characterInfo);
+
+        assertNotNull(result);
+        assertEquals(3480.5, result.getMythicPlusScore());
+        assertNotNull(characterInfo.getRaidProgressions());
+        assertEquals("2/8M", characterInfo.getRaidProgressions().get(0).getSummary());
+    }
 }

@@ -106,6 +106,7 @@ public class ResponseConverter {
                 .activeSpecRole(raiderIOData.getActiveSpecRole())
                 .achievementPoints(String.valueOf(raiderIOData.getAchievementPoints()))
                 .activeSpecName(raiderIOData.getActiveSpecName())
+                .mythicPlusScore(raiderIOData.getMythicPlusScore())
                 .build();
     }
 

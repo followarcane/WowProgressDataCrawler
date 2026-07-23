@@ -125,9 +125,9 @@ public class WowDataCrawlerService {
                     if (LfgSourceSupport.hasSource(info, LfgSource.WOWPROGRESS)) {
                         Pair<String, String> commentaryAndLanguages =
                                 wowProgressLfgFetcher.fetchCharacterCommentaryAndLanguages(info);
-                        info.setCommentary(commentaryAndLanguages.getFirst());
-                        info.setLanguages(commentaryAndLanguages.getSecond());
+                        applyWowProgressEnrich(info, commentaryAndLanguages);
                     }
+                    ensureLanguageOrDefaultEnglish(info);
                     enriched++;
                 } catch (Exception e) {
                     log.error("[LFG_CRAWL] Failed enrich for character: {}", info.getName(), e);
@@ -210,5 +210,55 @@ public class WowDataCrawlerService {
     private static String snapshotKey(CharacterInfo c) {
         String sources = c.getSources() != null ? c.getSources() : c.getSource();
         return c.getName() + "|" + c.getRealm() + "|" + c.getRegion() + "|" + sources;
+    }
+
+    /**
+     * WP page enrich must not wipe RIO languages/commentary with placeholders
+     * when the WP character page has no Languages block.
+     */
+    private static void applyWowProgressEnrich(CharacterInfo info, Pair<String, String> scraped) {
+        String wpCommentary = scraped.getFirst();
+        String wpLanguages = scraped.getSecond();
+
+        boolean wpCommentaryUseful = wpCommentary != null
+                && !wpCommentary.isBlank()
+                && !"No Commentary Available".equalsIgnoreCase(wpCommentary.trim());
+        boolean existingCommentaryUseful = info.getCommentary() != null
+                && !info.getCommentary().isBlank()
+                && !"No Commentary Available".equalsIgnoreCase(info.getCommentary().trim());
+
+        if (wpCommentaryUseful) {
+            info.setCommentary(wpCommentary);
+        } else if (!existingCommentaryUseful) {
+            info.setCommentary(wpCommentary != null ? wpCommentary : "No Commentary Available");
+        }
+
+        boolean wpLangUseful = !LfgSourceSupport.isMissingLanguage(wpLanguages);
+        boolean existingLangUseful = !LfgSourceSupport.isMissingLanguage(info.getLanguages());
+
+        if (wpLangUseful) {
+            info.setLanguages(wpLanguages);
+        } else if (!existingLangUseful) {
+            info.setLanguages(wpLanguages != null ? wpLanguages : "No Languages Available");
+        }
+        // else: keep existing RIO (or prior) languages
+    }
+
+    /**
+     * Last resort: never leave the feed without a language.
+     * Track via {@code [LFG_LANG_FALLBACK]} — if this spikes, WP scrape / RIO profile is broken.
+     */
+    private void ensureLanguageOrDefaultEnglish(CharacterInfo info) {
+        if (!LfgSourceSupport.isMissingLanguage(info.getLanguages())) {
+            return;
+        }
+        log.warn(
+                "[LFG_LANG_FALLBACK] name={} realm={} region={} sources={} priorLang={} — defaulting to English",
+                info.getName(),
+                info.getRealm(),
+                info.getRegion(),
+                info.getSources() != null ? info.getSources() : info.getSource(),
+                info.getLanguages());
+        info.setLanguages("English");
     }
 }

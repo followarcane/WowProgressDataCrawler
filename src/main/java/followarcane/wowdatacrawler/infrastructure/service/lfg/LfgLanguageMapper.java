@@ -68,6 +68,11 @@ public final class LfgLanguageMapper {
             Map.entry("bul", "Bulgarian"),
             Map.entry("hr", "Croatian"),
             Map.entry("hrv", "Croatian"),
+            Map.entry("sr", "Serbian"),
+            Map.entry("srp", "Serbian"),
+            Map.entry("sh", "Serbian"),
+            Map.entry("bs", "Bosnian"),
+            Map.entry("bos", "Bosnian"),
             Map.entry("sk", "Slovak"),
             Map.entry("slk", "Slovak"),
             Map.entry("sl", "Slovenian"),
@@ -119,7 +124,8 @@ public final class LfgLanguageMapper {
         if (key.length() > 2) {
             return Character.toUpperCase(raw.trim().charAt(0)) + raw.trim().substring(1).toLowerCase(Locale.ROOT);
         }
-        return raw.trim();
+        // Unknown 2-letter ISO — do not pass raw codes into the feed
+        return null;
     }
 
     public static List<String> collectNonBlank(String... values) {

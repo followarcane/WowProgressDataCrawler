@@ -86,13 +86,12 @@ public final class LfgSourceSupport {
             target.setSource(incoming.getSource());
         }
 
-        if (isBlank(target.getCommentary()) && !isBlank(incoming.getCommentary())) {
+        if (isBlank(target.getCommentary()) && !isBlank(incoming.getCommentary())
+                && !"No Commentary Available".equals(incoming.getCommentary())) {
             target.setCommentary(incoming.getCommentary());
         }
-        if (isBlank(target.getLanguages()) || "No Languages Available".equals(target.getLanguages())) {
-            if (!isBlank(incoming.getLanguages()) && !"No Languages Available".equals(incoming.getLanguages())) {
-                target.setLanguages(incoming.getLanguages());
-            }
+        if (isMissingLanguage(target.getLanguages()) && !isMissingLanguage(incoming.getLanguages())) {
+            target.setLanguages(incoming.getLanguages());
         }
         if (isBlank(target.getRanking()) && !isBlank(incoming.getRanking())) {
             target.setRanking(incoming.getRanking());
@@ -144,6 +143,24 @@ public final class LfgSourceSupport {
         String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
         return "https://raider.io/characters/" + region.toLowerCase(Locale.ROOT)
                 + "/" + realmSlug + "/" + encodedName;
+    }
+
+    /**
+     * {@code true} = dil yok / işe yaramaz placeholder
+     * ({@code null}, blank, {@code No Languages Available}, {@code n/a}, …).
+     * {@code false} = gerçek değer var ({@code English}, {@code Turkish}, {@code en} mapped, …).
+     */
+    public static boolean isMissingLanguage(String languages) {
+        if (isBlank(languages)) {
+            return true;
+        }
+        String n = languages.trim().toLowerCase(Locale.ROOT);
+        return "no languages available".equals(n)
+                || "n/a".equals(n)
+                || "unknown".equals(n)
+                || "none".equals(n)
+                || "-".equals(n)
+                || "no info".equals(n);
     }
 
     private static boolean isBlank(String s) {

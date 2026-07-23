@@ -111,6 +111,9 @@ public class WowProgressLfgFetcher implements LfgFetcher {
             Document doc = Jsoup.parse(html);
             Element commentaryElement = doc.select("div.charCommentary").first();
             Element languagesElement = doc.select("div.language:contains(Languages)").first();
+            if (languagesElement == null) {
+                languagesElement = doc.select("div.language").first();
+            }
 
             String commentary = (commentaryElement != null)
                     ? convertHtmlToText(commentaryElement.html())
@@ -119,9 +122,16 @@ public class WowProgressLfgFetcher implements LfgFetcher {
                 commentary = commentary.substring(0, 1997) + "..";
             }
 
-            String languages = (languagesElement != null)
-                    ? languagesElement.text().replace("Languages: ", "")
-                    : "No Languages Available";
+            String languages = "No Languages Available";
+            if (languagesElement != null) {
+                String raw = languagesElement.text().replaceAll("(?i)^\\s*Languages:\\s*", "").trim();
+                if (!raw.isEmpty()) {
+                    String[] parts = raw.split("[,;/|]");
+                    String mapped = LfgLanguageMapper.toDisplayCsv(
+                            LfgLanguageMapper.collectNonBlank(parts));
+                    languages = (mapped != null && !mapped.isBlank()) ? mapped : raw;
+                }
+            }
 
             return Pair.of(commentary, languages);
         } catch (Exception e) {

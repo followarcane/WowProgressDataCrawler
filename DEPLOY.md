@@ -39,6 +39,17 @@ Postgres host’ta kalsın (`pyro` @ mevcut DB). Container JDBC için `.env` iç
 
 Port: yalnız `127.0.0.1:8080` — dışarı açma.
 
+### Schema / Flyway
+
+`ddl-auto: validate` + **Flyway açık**. `src/main/resources/db/migration/V*.sql`
+container start’ta uygulanır. Yeni kolon = yeni `V6__….sql` commit et; **elle ALTER yok**.
+
+Mevcut prod DB (history yok): ilk açılışta `baseline-on-migrate` V1’i baseline alır,
+sonra pending V2+ çalışır (`IF NOT EXISTS` güvenli).
+
+Opsiyonel: `WDC_FLYWAY_ENABLED=false` (acil rollback; önerilmez).
+
+
 ---
 
 ## 2. GitHub Secrets

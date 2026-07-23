@@ -9,7 +9,11 @@ spring:
     hibernate:
       ddl-auto: validate
   flyway:
-    enabled: false
+    # Migrations under db/migration run on startup (fixes missing-column deploy breaks).
+    # Nonempty DBs without flyway_schema_history: baseline V1, then apply V2+.
+    enabled: ${WDC_FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
+    baseline-version: 1
   security:
     oauth2:
       resourceserver:

@@ -37,10 +37,14 @@ Prod: Docker (`wowdatacrawler` container) · `127.0.0.1:8080` · host Postgres.
 | GitHub Secrets | Done |
 | Docker + GHCR + Actions deploy | Done (repo + sunucu container ayakta) |
 | Eski systemd/JAR | Kapalı |
+| Flyway | **Açık** — `db/migration/V*.sql` startup’ta; kolon ekleyince elle ALTER yok |
 | LFG kaynağı | **WoWProgress + Raider.IO** (Faz E) |
 | Raider.IO enrich | Karakter profil enrich (ayrı; LFG listesi değil) |
 
 **Altyapı / deploy bu repo için bitti.** Kalanlar temizlik + ops.
+
+> **Deploy dersi:** Flyway kapalıyken her yeni kolon (`sources`, `item_level`, `lfg_opened_at`)
+> prod’da `Schema-validation: missing column` ile patladı. Artık migration commit = otomatik apply.
 
 ---
 
@@ -95,7 +99,8 @@ RaiderIoLfgFetcher ─────┘
 
 - [x] Kaynak fail → diğer akış devam (DB fallback)
 - [ ] Alert: kaynak X saattir 0 kayıt
-- [x] Prod: `ALTER TABLE … sources` uygulandı (22 Temmuz)
+- [x] Prod: `sources` / `item_level` / `lfg_opened_at` uygulandı (elle; Flyway kapalıydı)
+- [x] **Flyway açıldı** — sonraki kolonlar `V6__….sql` ile otomatik (elle ALTER döngüsü bitti)
 
 **Liste boyutu notu:** WP ~10 (`WDC_WOWPROGRESS_LIMIT`); RIO recent+featured × region → **~30–45 karakter normal.** Discord’a tekrar basılmama kontrolü **bot’ta** (`previousKeys` + `lastSent`) — bot `ROADMAP.md` “Liste boyutu & tekrar post”.
 
@@ -170,4 +175,4 @@ RaiderIoLfgFetcher ─────┘
 
 ---
 
-*Son güncelleme: 22 Temmuz 2026 — Faz E prod’da (sources kolonu + dual crawl); health webhook crawler’dan; Discord Source/dedupe bot reposunda deploy bekliyor.*
+*Son güncelleme: 23 Temmuz 2026 — Flyway açıldı (deploy missing-column döngüsü kapandı); V*.sql startup’ta uygulanır.*

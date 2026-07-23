@@ -36,10 +36,19 @@ public class VersionNotifierService {
     public void notifyVersionChange() {
         String lastVersion = versionStorage.getLastVersion();
 
-        if (!currentVersion.equals(lastVersion)) {
-            sendDiscordNotification(currentVersion, lastVersion);
-            versionStorage.saveCurrentVersion(currentVersion);
+        if (currentVersion == null || currentVersion.isBlank()) {
+            log.warn("[VERSION] properties.app.version empty; skipping notify");
+            return;
         }
+
+        if (currentVersion.equals(lastVersion)) {
+            log.info("[VERSION] Unchanged: {}", currentVersion);
+            return;
+        }
+
+        log.info("[VERSION] Change detected: {} -> {}", lastVersion, currentVersion);
+        sendDiscordNotification(currentVersion, lastVersion == null || lastVersion.isBlank() ? "unknown" : lastVersion);
+        versionStorage.saveCurrentVersion(currentVersion);
     }
 
     private void sendDiscordNotification(String newVersion, String oldVersion) {
@@ -55,14 +64,14 @@ public class VersionNotifierService {
 
     private String createDiscordEmbedMessage(String newVersion, String oldVersion) {
         JSONObject embed = new JSONObject();
-        embed.put("title", "Deployment Notification");
+        embed.put("title", "Azerite Crawler Deployment");
         embed.put("description", String.format(
-                "Data crawler service has been updated from version **%s** to **%s**.", oldVersion, newVersion));
+                "Data crawler has been updated from **%s** to **%s**.", oldVersion, newVersion));
         embed.put("color", 65280);
 
         JSONObject footer = new JSONObject();
         footer.put("text", "Powered by Azerite!");
-        footer.put("icon_url", "https://imgur.com/kk6VClj.png");
+        footer.put("icon_url", "https://azerite.app/images/bot-avatar.png");
         embed.put("footer", footer);
 
         JSONArray embeds = new JSONArray();
@@ -94,7 +103,7 @@ public class VersionNotifierService {
 
         JSONObject footer = new JSONObject();
         footer.put("text", "Powered by Azerite!");
-        footer.put("icon_url", "https://imgur.com/kk6VClj.png");
+        footer.put("icon_url", "https://azerite.app/images/bot-avatar.png");
         embed.put("footer", footer);
 
         JSONArray embeds = new JSONArray();

@@ -80,7 +80,8 @@ jobs:
           WDC_GOOGLE_API_KEY: ${{ secrets.WDC_GOOGLE_API_KEY }}
           WDC_DISCORD_WEBHOOK_URL: ${{ secrets.WDC_DISCORD_WEBHOOK_URL }}
           WDC_DISCORD_HEALTH_CHECK_URL: ${{ secrets.WDC_DISCORD_HEALTH_CHECK_URL }}
-          WDC_APP_VERSION: ${{ github.sha }}
+          # Human-readable deploy id (matches Discord bot: deploy-<run_number>)
+          WDC_APP_VERSION: deploy-${{ github.run_number }}
           # GHCR package private → VPS needs login. Prefer long-lived secret; else job token.
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || github.token }}
           GHCR_USER: ${{ secrets.GHCR_USER || github.actor }}

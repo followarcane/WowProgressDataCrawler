@@ -1,5 +1,7 @@
 package followarcane.wowdatacrawler.domain.converter;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import followarcane.wowdatacrawler.api.v1.responses.*;
 import followarcane.wowdatacrawler.domain.model.*;
 import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgSourceSupport;
@@ -67,6 +69,13 @@ public class ResponseConverter {
                 .lfgOpenedAt(characterInfo.getLfgOpenedAt() != null
                         ? characterInfo.getLfgOpenedAt().toString()
                         : null)
+                .scheduleTimezone(characterInfo.getScheduleTimezone())
+                .scheduleType(characterInfo.getScheduleType())
+                .scheduleDays(parseScheduleDays(characterInfo.getScheduleDays()))
+                .commitmentDaysMin(characterInfo.getCommitmentDaysMin())
+                .commitmentDaysMax(characterInfo.getCommitmentDaysMax())
+                .commitmentHoursMin(characterInfo.getCommitmentHoursMin())
+                .commitmentHoursMax(characterInfo.getCommitmentHoursMax())
                 .wowProgressUrl(LfgSourceSupport.wowProgressUrl(
                         characterInfo.getRegion(), characterInfo.getRealm(), characterInfo.getName()))
                 .raiderIoUrl(LfgSourceSupport.raiderIoUrl(
@@ -74,6 +83,18 @@ public class ResponseConverter {
                 .bossRanks(bossRanks)
                 .warcraftLogsData(warcraftLogsDataResponse)
                 .build();
+    }
+
+    private static List<RaidScheduleDayResponse> parseScheduleDays(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            return mapper.readValue(json, new TypeReference<List<RaidScheduleDayResponse>>() {});
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Prefer dedicated itemLevel; fall back to ranking only when it looks like equipped ilvl. */

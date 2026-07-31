@@ -213,8 +213,136 @@ public class RaiderIoLfgFetcher implements LfgFetcher {
                 .lfgOpenedAt(extractOpenedAt(entry, profile))
                 .isRussian(false)
                 .build();
+        applySchedule(info, entry, profile);
         LfgSourceSupport.applySources(info, LfgSource.RAIDERIO);
         return info;
+    }
+
+    /**
+     * Maps Raider.IO LFG schedule + commitment fields onto CharacterInfo.
+     * Schedule object may sit on the entry or nested under profile.
+     */
+    private void applySchedule(CharacterInfo info, JsonNode entry, JsonNode profile) {
+        info.setScheduleTimezone(firstNonBlank(
+                textOrNull(profile, "schedule_timezone"),
+                textOrNull(profile, "scheduleTimezone")));
+
+        info.setCommitmentDaysMin(intOrNull(profile, "commitment_days_min", "commitmentDaysMin"));
+        info.setCommitmentDaysMax(intOrNull(profile, "commitment_days_max", "commitmentDaysMax"));
+        info.setCommitmentHoursMin(intOrNull(profile, "commitment_hours_min", "commitmentHoursMin"));
+        info.setCommitmentHoursMax(intOrNull(profile, "commitment_hours_max", "commitmentHoursMax"));
+
+        JsonNode schedule = firstObject(entry.path("schedule"), profile.path("schedule"));
+        if (schedule == null) {
+            return;
+        }
+
+        info.setScheduleType(firstNonBlank(
+                textOrNull(schedule, "type"),
+                textOrNull(schedule, "schedule_type")));
+
+        JsonNode days = schedule.path("days");
+        if (!days.isArray() || days.isEmpty()) {
+            return;
+        }
+
+        try {
+            List<Map<String, Object>> mapped = new ArrayList<>();
+            for (JsonNode day : days) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                Integer dayOfWeek = intOrNull(day, "day_of_week", "dayOfWeek");
+                Integer startMinutes = intOrNull(day, "start_minutes", "startMinutes");
+                Integer endMinutes = intOrNull(day, "end_minutes", "endMinutes");
+                Boolean optional = boolOrNull(day, "is_optional", "optional", "isOptional");
+                if (dayOfWeek == null && startMinutes == null && endMinutes == null) {
+                    continue;
+                }
+                row.put("dayOfWeek", dayOfWeek);
+                row.put("startMinutes", startMinutes);
+                row.put("endMinutes", endMinutes);
+                row.put("optional", optional != null ? optional : Boolean.FALSE);
+                mapped.add(row);
+            }
+            if (!mapped.isEmpty()) {
+                info.setScheduleDays(objectMapper.writeValueAsString(mapped));
+            }
+        } catch (Exception e) {
+            log.debug("[LFG_CRAWL] source=RAIDERIO schedule days serialize failed: {}", e.getMessage());
+        }
+    }
+
+    private static JsonNode firstObject(JsonNode a, JsonNode b) {
+        if (a != null && a.isObject() && !a.isEmpty()) {
+            return a;
+        }
+        if (b != null && b.isObject() && !b.isEmpty()) {
+            return b;
+        }
+        return null;
+    }
+
+    private static String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return null;
+    }
+
+    private static Integer intOrNull(JsonNode node, String... fields) {
+        if (node == null || node.isMissingNode()) {
+            return null;
+        }
+        for (String field : fields) {
+            JsonNode v = node.path(field);
+            if (v.isMissingNode() || v.isNull()) {
+                continue;
+            }
+            if (v.isIntegralNumber()) {
+                return v.asInt();
+            }
+            if (v.isNumber()) {
+                return (int) Math.round(v.asDouble());
+            }
+            String t = v.asText(null);
+            if (t != null && !t.isBlank()) {
+                try {
+                    return Integer.parseInt(t.trim());
+                } catch (NumberFormatException ignored) {
+                    // try next field
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Boolean boolOrNull(JsonNode node, String... fields) {
+        if (node == null || node.isMissingNode()) {
+            return null;
+        }
+        for (String field : fields) {
+            JsonNode v = node.path(field);
+            if (v.isMissingNode() || v.isNull()) {
+                continue;
+            }
+            if (v.isBoolean()) {
+                return v.asBoolean();
+            }
+            String t = v.asText(null);
+            if (t != null && !t.isBlank()) {
+                if ("true".equalsIgnoreCase(t) || "1".equals(t)) {
+                    return Boolean.TRUE;
+                }
+                if ("false".equalsIgnoreCase(t) || "0".equals(t)) {
+                    return Boolean.FALSE;
+                }
+            }
+        }
+        return null;
     }
 
     private static Instant extractOpenedAt(JsonNode entry, JsonNode profile) {

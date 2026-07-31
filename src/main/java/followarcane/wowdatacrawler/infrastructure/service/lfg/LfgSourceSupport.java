@@ -115,6 +115,40 @@ public final class LfgSourceSupport {
         }
         // Keep earliest known open time across sources
         target.setLfgOpenedAt(LfgOpenedAtParser.pickBest(target.getLfgOpenedAt(), incoming.getLfgOpenedAt()));
+
+        // WoWProgress has no structured schedule — always prefer RIO when present
+        applyScheduleFromRio(target, incoming);
+    }
+
+    /**
+     * Copy Raider.IO schedule/commitment onto the merged row when the incoming
+     * (RIO) side has any of those fields. Never overwrite with nulls from WP.
+     */
+    public static void applyScheduleFromRio(CharacterInfo target, CharacterInfo incoming) {
+        if (incoming == null) {
+            return;
+        }
+        if (!isBlank(incoming.getScheduleTimezone())) {
+            target.setScheduleTimezone(incoming.getScheduleTimezone());
+        }
+        if (!isBlank(incoming.getScheduleType())) {
+            target.setScheduleType(incoming.getScheduleType());
+        }
+        if (!isBlank(incoming.getScheduleDays())) {
+            target.setScheduleDays(incoming.getScheduleDays());
+        }
+        if (incoming.getCommitmentDaysMin() != null) {
+            target.setCommitmentDaysMin(incoming.getCommitmentDaysMin());
+        }
+        if (incoming.getCommitmentDaysMax() != null) {
+            target.setCommitmentDaysMax(incoming.getCommitmentDaysMax());
+        }
+        if (incoming.getCommitmentHoursMin() != null) {
+            target.setCommitmentHoursMin(incoming.getCommitmentHoursMin());
+        }
+        if (incoming.getCommitmentHoursMax() != null) {
+            target.setCommitmentHoursMax(incoming.getCommitmentHoursMax());
+        }
     }
 
     /**

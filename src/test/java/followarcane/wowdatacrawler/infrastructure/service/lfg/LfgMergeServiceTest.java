@@ -31,6 +31,13 @@ class LfgMergeServiceTest {
                 .ranking("695")
                 .commentary("rio caption")
                 .languages("en")
+                .scheduleTimezone("Europe/Istanbul")
+                .scheduleType("custom")
+                .scheduleDays("[{\"dayOfWeek\":1,\"startMinutes\":1140,\"endMinutes\":1380,\"optional\":false}]")
+                .commitmentDaysMin(2)
+                .commitmentDaysMax(3)
+                .commitmentHoursMin(4)
+                .commitmentHoursMax(6)
                 .build();
         LfgSourceSupport.applySources(rio, LfgSource.RAIDERIO);
 
@@ -50,6 +57,13 @@ class LfgMergeServiceTest {
         assertTrue(alice.getSources().contains("RAIDERIO"));
         assertEquals("wp note", alice.getCommentary());
         assertEquals("700", alice.getRanking());
+        assertEquals("Europe/Istanbul", alice.getScheduleTimezone());
+        assertEquals("custom", alice.getScheduleType());
+        assertTrue(alice.getScheduleDays().contains("\"dayOfWeek\":1"));
+        assertEquals(2, alice.getCommitmentDaysMin());
+        assertEquals(3, alice.getCommitmentDaysMax());
+        assertEquals(4, alice.getCommitmentHoursMin());
+        assertEquals(6, alice.getCommitmentHoursMax());
     }
 
     @Test

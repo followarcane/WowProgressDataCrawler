@@ -48,6 +48,33 @@ public class CharacterInfo {
     @Column(name = "lfg_opened_at")
     private Instant lfgOpenedAt;
 
+    /** IANA timezone from Raider.IO LFG profile (e.g. Europe/Istanbul). */
+    @Column(name = "schedule_timezone", length = 64)
+    private String scheduleTimezone;
+
+    /** Raider.IO schedule type: any, custom, etc. */
+    @Column(name = "schedule_type", length = 32)
+    private String scheduleType;
+
+    /**
+     * JSON array of schedule days from Raider.IO:
+     * [{dayOfWeek, startMinutes, endMinutes, optional}, ...]
+     */
+    @Column(name = "schedule_days", columnDefinition = "TEXT")
+    private String scheduleDays;
+
+    @Column(name = "commitment_days_min")
+    private Integer commitmentDaysMin;
+
+    @Column(name = "commitment_days_max")
+    private Integer commitmentDaysMax;
+
+    @Column(name = "commitment_hours_min")
+    private Integer commitmentHoursMin;
+
+    @Column(name = "commitment_hours_max")
+    private Integer commitmentHoursMax;
+
     @JsonIgnore
     private boolean isRussian = false;
 

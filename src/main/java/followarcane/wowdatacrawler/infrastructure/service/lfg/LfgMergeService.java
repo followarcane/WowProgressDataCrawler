@@ -64,6 +64,13 @@ public class LfgMergeService {
                 .source(c.getSource())
                 .sources(c.getSources())
                 .lfgOpenedAt(c.getLfgOpenedAt())
+                .scheduleTimezone(c.getScheduleTimezone())
+                .scheduleType(c.getScheduleType())
+                .scheduleDays(c.getScheduleDays())
+                .commitmentDaysMin(c.getCommitmentDaysMin())
+                .commitmentDaysMax(c.getCommitmentDaysMax())
+                .commitmentHoursMin(c.getCommitmentHoursMin())
+                .commitmentHoursMax(c.getCommitmentHoursMax())
                 .isRussian(c.isRussian())
                 .build();
     }

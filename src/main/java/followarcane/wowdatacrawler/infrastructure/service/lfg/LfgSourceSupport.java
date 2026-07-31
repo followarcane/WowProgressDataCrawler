@@ -116,7 +116,7 @@ public final class LfgSourceSupport {
         // Keep earliest known open time across sources
         target.setLfgOpenedAt(LfgOpenedAtParser.pickBest(target.getLfgOpenedAt(), incoming.getLfgOpenedAt()));
 
-        // WoWProgress has no structured schedule — always prefer RIO when present
+        // Prefer RIO structured schedule when present; WP only fills commitment days on enrich.
         applyScheduleFromRio(target, incoming);
     }
 

@@ -11,7 +11,6 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.util.Pair;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -23,6 +22,8 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,6 +44,10 @@ public class WowProgressLfgFetcher implements LfgFetcher {
 
     @Value("${lfg.sources.wowprogress.enabled:true}")
     private boolean enabled;
+
+    /** e.g. "Raids per week: 2 - 3", "1-2", "2", or "unknown". */
+    private static final Pattern RAIDS_PER_WEEK = Pattern.compile(
+            "(?i)Raids\\s+per\\s+week\\s*:\\s*(?:unknown|n/?a|-)?\\s*(?:(\\d{1,2})\\s*[-–—]\\s*(\\d{1,2})|(\\d{1,2}))?");
 
     @Override
     public LfgSource source() {
@@ -94,27 +99,23 @@ public class WowProgressLfgFetcher implements LfgFetcher {
                 .collect(Collectors.toList());
     }
 
-    public Pair<String, String> fetchCharacterCommentaryAndLanguages(CharacterInfo characterInfo) {
+    public WowProgressPageEnrich fetchCharacterPageEnrich(CharacterInfo characterInfo) {
         try {
             String url = LfgSourceSupport.wowProgressUrl(
                     characterInfo.getRegion(), characterInfo.getRealm(), characterInfo.getName());
             if (url == null) {
-                return Pair.of("No Commentary Available", "No Languages Available");
+                return WowProgressPageEnrich.empty();
             }
 
             sleepQuietly(characterPageDelayMs);
 
             String html = fetchPageContent(url);
             if (html == null) {
-                return Pair.of("No Commentary Available", "No Languages Available");
+                return WowProgressPageEnrich.empty();
             }
 
             Document doc = Jsoup.parse(html);
             Element commentaryElement = doc.select("div.charCommentary").first();
-            Element languagesElement = doc.select("div.language:contains(Languages)").first();
-            if (languagesElement == null) {
-                languagesElement = doc.select("div.language").first();
-            }
 
             String commentary = (commentaryElement != null)
                     ? convertHtmlToText(commentaryElement.html())
@@ -124,21 +125,81 @@ public class WowProgressLfgFetcher implements LfgFetcher {
             }
 
             String languages = "No Languages Available";
-            if (languagesElement != null) {
-                String raw = languagesElement.text().replaceAll("(?i)^\\s*Languages:\\s*", "").trim();
-                if (!raw.isEmpty()) {
-                    String[] parts = raw.split("[,;/|]");
-                    String mapped = LfgLanguageMapper.toDisplayCsv(
-                            LfgLanguageMapper.collectNonBlank(parts));
-                    languages = (mapped != null && !mapped.isBlank()) ? mapped : raw;
+            Integer raidsMin = null;
+            Integer raidsMax = null;
+
+            for (Element block : doc.select("div.language")) {
+                String text = block.text() != null ? block.text().trim() : "";
+                if (text.isEmpty()) {
+                    continue;
+                }
+                if (text.regionMatches(true, 0, "Languages:", 0, "Languages:".length())
+                        || text.regionMatches(true, 0, "Language:", 0, "Language:".length())) {
+                    String raw = text.replaceAll("(?i)^\\s*Languages?:\\s*", "").trim();
+                    if (!raw.isEmpty()) {
+                        String[] parts = raw.split("[,;/|]");
+                        String mapped = LfgLanguageMapper.toDisplayCsv(
+                                LfgLanguageMapper.collectNonBlank(parts));
+                        languages = (mapped != null && !mapped.isBlank()) ? mapped : raw;
+                    }
+                    continue;
+                }
+                int[] raids = parseRaidsPerWeek(text);
+                if (raids != null) {
+                    raidsMin = raids[0];
+                    raidsMax = raids[1];
                 }
             }
 
-            return Pair.of(commentary, languages);
+            return new WowProgressPageEnrich(commentary, languages, raidsMin, raidsMax);
         } catch (Exception e) {
-            log.error("[LFG_CRAWL] source=WOWPROGRESS commentary failed for {}", characterInfo.getName(), e);
-            return Pair.of("No Commentary Available", "No Languages Available");
+            log.error("[LFG_CRAWL] source=WOWPROGRESS page enrich failed for {}", characterInfo.getName(), e);
+            return WowProgressPageEnrich.empty();
         }
+    }
+
+    /**
+     * @deprecated Prefer {@link #fetchCharacterPageEnrich(CharacterInfo)}.
+     */
+    @Deprecated
+    public org.springframework.data.util.Pair<String, String> fetchCharacterCommentaryAndLanguages(
+            CharacterInfo characterInfo) {
+        WowProgressPageEnrich enrich = fetchCharacterPageEnrich(characterInfo);
+        return org.springframework.data.util.Pair.of(enrich.commentary(), enrich.languages());
+    }
+
+    /**
+     * Parse WoWProgress "Raids per week" line into min/max (1–7).
+     * Returns null for unknown / unparseable.
+     */
+    static int[] parseRaidsPerWeek(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        Matcher m = RAIDS_PER_WEEK.matcher(text.trim());
+        if (!m.find()) {
+            return null;
+        }
+        try {
+            if (m.group(1) != null && m.group(2) != null) {
+                int a = Integer.parseInt(m.group(1));
+                int b = Integer.parseInt(m.group(2));
+                if (a < 1 || a > 7 || b < 1 || b > 7) {
+                    return null;
+                }
+                return new int[]{Math.min(a, b), Math.max(a, b)};
+            }
+            if (m.group(3) != null) {
+                int n = Integer.parseInt(m.group(3));
+                if (n < 1 || n > 7) {
+                    return null;
+                }
+                return new int[]{n, n};
+            }
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        return null; // matched label but unknown / empty
     }
 
     private CharacterInfo createCharacterInfoFromRow(Element row) {

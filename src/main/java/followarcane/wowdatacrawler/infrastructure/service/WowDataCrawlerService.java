@@ -8,12 +8,12 @@ import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgFetcher;
 import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgMergeService;
 import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgSourceSupport;
 import followarcane.wowdatacrawler.infrastructure.service.lfg.WowProgressLfgFetcher;
+import followarcane.wowdatacrawler.infrastructure.service.lfg.WowProgressPageEnrich;
 import followarcane.wowdatacrawler.infrastructure.service.repoService.CharacterInfoService;
 import followarcane.wowdatacrawler.infrastructure.service.version.VersionNotifierService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.util.Pair;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -124,9 +124,9 @@ public class WowDataCrawlerService {
                     }
 
                     if (LfgSourceSupport.hasSource(info, LfgSource.WOWPROGRESS)) {
-                        Pair<String, String> commentaryAndLanguages =
-                                wowProgressLfgFetcher.fetchCharacterCommentaryAndLanguages(info);
-                        applyWowProgressEnrich(info, commentaryAndLanguages);
+                        WowProgressPageEnrich page =
+                                wowProgressLfgFetcher.fetchCharacterPageEnrich(info);
+                        applyWowProgressEnrich(info, page);
                     }
                     ensureLanguageOrDefaultEnglish(info);
                     enriched++;
@@ -216,10 +216,11 @@ public class WowDataCrawlerService {
     /**
      * WP page enrich must not wipe RIO languages/commentary with placeholders
      * when the WP character page has no Languages block.
+     * Raids-per-week fills commitment days only when RIO did not already set them.
      */
-    private static void applyWowProgressEnrich(CharacterInfo info, Pair<String, String> scraped) {
-        String wpCommentary = scraped.getFirst();
-        String wpLanguages = scraped.getSecond();
+    private static void applyWowProgressEnrich(CharacterInfo info, WowProgressPageEnrich scraped) {
+        String wpCommentary = scraped.commentary();
+        String wpLanguages = scraped.languages();
 
         boolean wpCommentaryUseful = wpCommentary != null
                 && !wpCommentary.isBlank()
@@ -243,6 +244,13 @@ public class WowDataCrawlerService {
             info.setLanguages(wpLanguages != null ? wpLanguages : "No Languages Available");
         }
         // else: keep existing RIO (or prior) languages
+
+        if (scraped.raidsPerWeekMin() != null && info.getCommitmentDaysMin() == null) {
+            info.setCommitmentDaysMin(scraped.raidsPerWeekMin());
+        }
+        if (scraped.raidsPerWeekMax() != null && info.getCommitmentDaysMax() == null) {
+            info.setCommitmentDaysMax(scraped.raidsPerWeekMax());
+        }
     }
 
     /**

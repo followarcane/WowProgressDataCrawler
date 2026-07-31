@@ -199,10 +199,23 @@ public final class LfgSourceSupport {
         if (isBlank(region) || isBlank(realm) || isBlank(name)) {
             return null;
         }
-        String realmSlug = realm.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
+        // Raider.IO slugs drop apostrophes: Zul'jin → zuljin (not zul'jin / zul%27jin).
+        String realmSlug = raiderIoRealmSlug(realm);
         String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
         return "https://raider.io/characters/" + region.toLowerCase(Locale.ROOT)
                 + "/" + realmSlug + "/" + encodedName;
+    }
+
+    /** Lowercase, spaces→hyphens, strip apostrophes (ASCII + curly). */
+    public static String raiderIoRealmSlug(String realm) {
+        if (realm == null) {
+            return "";
+        }
+        return realm.trim()
+                .toLowerCase(Locale.ROOT)
+                .replace("'", "")
+                .replace("\u2019", "")
+                .replace(' ', '-');
     }
 
     /**

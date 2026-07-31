@@ -74,5 +74,9 @@ class LfgMergeServiceTest {
         assertEquals(
                 "https://raider.io/characters/eu/tarren-mill/Camsu",
                 LfgSourceSupport.raiderIoUrl("EU", "Tarren Mill", "Camsu"));
+        assertEquals(
+                "https://raider.io/characters/us/zuljin/Myixi",
+                LfgSourceSupport.raiderIoUrl("US", "Zul'jin", "Myixi"));
+        assertEquals("zuljin", LfgSourceSupport.raiderIoRealmSlug("Zul'jin"));
     }
 }

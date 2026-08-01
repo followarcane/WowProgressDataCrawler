@@ -69,6 +69,13 @@ public class ResponseConverter {
                 .lfgOpenedAt(characterInfo.getLfgOpenedAt() != null
                         ? characterInfo.getLfgOpenedAt().toString()
                         : null)
+                .lfgActive(characterInfo.isLfgActive())
+                .lastSeenAt(characterInfo.getLastSeenAt() != null
+                        ? characterInfo.getLastSeenAt().toString()
+                        : null)
+                .lfgClosedAt(characterInfo.getLfgClosedAt() != null
+                        ? characterInfo.getLfgClosedAt().toString()
+                        : null)
                 .scheduleTimezone(characterInfo.getScheduleTimezone())
                 .scheduleType(characterInfo.getScheduleType())
                 .scheduleDays(parseScheduleDays(characterInfo.getScheduleDays()))

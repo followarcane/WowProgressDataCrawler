@@ -142,9 +142,9 @@ public class WowDataCrawlerService {
                 return;
             }
 
-            characterInfoService.replaceAll(list);
+            characterInfoService.upsertActiveSnapshot(list);
             lastFetchedData = List.copyOf(list);
-            log.info("[LFG_CRAWL] Replaced DB with {} player(s) (enriched={}, wpOk={}, rioOk={})",
+            log.info("[LFG_CRAWL] Upserted DB with {} active player(s) (enriched={}, wpOk={}, rioOk={})",
                     list.size(), enriched, wpOk, rioOk);
             versionNotifier.sendHealthCheck(true, healthBody + "\nEnriched: **" + enriched + "**");
         } catch (Exception e) {

@@ -48,6 +48,22 @@ public class CharacterInfo {
     @Column(name = "lfg_opened_at")
     private Instant lfgOpenedAt;
 
+    /**
+     * True while the character appears in the current Looking-for-Guild crawl.
+     * False = soft-archived profile (kept for /player pages, hidden from browse).
+     */
+    @Column(name = "lfg_active", nullable = false)
+    @Builder.Default
+    private boolean lfgActive = true;
+
+    /** Last crawl instant when this character was present in an LFG feed. */
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
+    /** When the character left LFG (active → inactive). Cleared when they return. */
+    @Column(name = "lfg_closed_at")
+    private Instant lfgClosedAt;
+
     /** IANA timezone from Raider.IO LFG profile (e.g. Europe/Istanbul). */
     @Column(name = "schedule_timezone", length = 64)
     private String scheduleTimezone;

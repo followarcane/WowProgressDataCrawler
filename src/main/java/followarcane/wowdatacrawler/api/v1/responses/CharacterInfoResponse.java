@@ -21,6 +21,12 @@ public class CharacterInfoResponse {
     private List<String> sources;
     /** ISO-8601 when LFG was opened / first seen. */
     private String lfgOpenedAt;
+    /** True while currently on Looking-for-Guild feeds. */
+    private Boolean lfgActive;
+    /** ISO-8601 last crawl sighting on an LFG feed. */
+    private String lastSeenAt;
+    /** ISO-8601 when left LFG (null while active). */
+    private String lfgClosedAt;
     /** IANA timezone from Raider.IO (null for WoWProgress-only). */
     private String scheduleTimezone;
     /** Raider.IO schedule type: any, custom, etc. */

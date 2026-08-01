@@ -22,11 +22,27 @@ public final class LfgSourceSupport {
     }
 
     public static String dedupeKey(CharacterInfo c) {
-        return normalize(c.getRegion()) + "|" + normalize(c.getRealm()) + "|" + normalize(c.getName());
+        return normalize(c.getRegion()) + "|" + realmSlug(c.getRealm()) + "|" + normalize(c.getName());
+    }
+
+    public static String dedupeKey(String region, String realm, String name) {
+        return normalize(region) + "|" + realmSlug(realm) + "|" + normalize(name);
     }
 
     public static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Lowercase, spaces→hyphens, strip apostrophes — stable realm identity. */
+    public static String realmSlug(String realm) {
+        if (realm == null) {
+            return "";
+        }
+        return realm.trim()
+                .toLowerCase(Locale.ROOT)
+                .replace("'", "")
+                .replace("\u2019", "")
+                .replace(' ', '-');
     }
 
     public static List<String> parseSources(String sourcesCsv) {

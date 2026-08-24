@@ -69,11 +69,17 @@ class RaiderIOServiceTest {
                   "class": "Warrior",
                   "race": "Orc",
                   "raid_progression": {
-                    "tier-mn-1": {
+                    "the-venomous-abyss": {
                       "total_bosses": 8,
-                      "mythic_bosses_killed": 2,
-                      "heroic_bosses_killed": 8,
+                      "mythic_bosses_killed": 0,
+                      "heroic_bosses_killed": 3,
                       "normal_bosses_killed": 8
+                    },
+                    "tier-mn-1": {
+                      "total_bosses": 9,
+                      "mythic_bosses_killed": 2,
+                      "heroic_bosses_killed": 9,
+                      "normal_bosses_killed": 9
                     }
                   }
                 }
@@ -91,8 +97,11 @@ class RaiderIOServiceTest {
 
         assertNotNull(result);
         assertNotNull(characterInfo.getRaidProgressions());
-        assertEquals(1, characterInfo.getRaidProgressions().size());
-        assertEquals("2/8M", characterInfo.getRaidProgressions().get(0).getSummary());
+        assertEquals(2, characterInfo.getRaidProgressions().size());
+        assertEquals("VS/DR/MQD", characterInfo.getRaidProgressions().get(0).getRaidName());
+        assertEquals("2/9M", characterInfo.getRaidProgressions().get(0).getSummary());
+        assertEquals("The Venomous Abyss", characterInfo.getRaidProgressions().get(1).getRaidName());
+        assertEquals("3/8H", characterInfo.getRaidProgressions().get(1).getSummary());
     }
 
     @Test

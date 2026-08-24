@@ -43,10 +43,10 @@ public class WarcraftLogsService {
     @Value("${properties.warcraftlogs.url}")
     private String apiEndpoint;
 
-    /** Current raid zone id(s) for zoneRankings. */
-    private static final int[] ZONE_IDS = {46};
+    /** Current raid zone id(s) for zoneRankings (WCL worldData.zones). */
+    private static final int[] ZONE_IDS = {53};
 
-    private static final String ZONE_DISPLAY_NAME = "Midnight S1";
+    private static final String ZONE_DISPLAY_NAME = "The Venomous Abyss";
 
     public Optional<String> authenticate() {
         if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {

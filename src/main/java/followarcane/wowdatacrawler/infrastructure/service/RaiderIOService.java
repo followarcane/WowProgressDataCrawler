@@ -40,12 +40,15 @@ public class RaiderIOService {
     @Value("${properties.raiderio.delay-ms:150}")
     private long requestDelayMs;
 
+    /** Display order: previous tier first, current tier below. */
     private static final List<String> CURRENT_RAIDS = Arrays.asList(
-            "tier-mn-1"
+            "tier-mn-1",
+            "the-venomous-abyss"
     );
 
     private static final Map<String, String> RAID_NAME_MAP = Map.of(
-            "tier-mn-1", "VS/DR/MQD"
+            "tier-mn-1", "VS/DR/MQD",
+            "the-venomous-abyss", "The Venomous Abyss"
     );
 
     public void saveAll(List<RaiderIOData> raiderIODataList) {
@@ -107,14 +110,17 @@ public class RaiderIOService {
                             });
 
                     List<RaidProgression> raidProgressions = new ArrayList<>();
-                    for (Map.Entry<String, Map<String, Object>> entry : raidProgressionMap.entrySet()) {
-                        if (CURRENT_RAIDS.contains(entry.getKey())) {
-                            RaidProgression raidProgression = new RaidProgression();
-                            raidProgression.setRaidName(formatRaidName(entry.getKey()));
-                            raidProgression.setSummary(calculateBestProgression(entry.getValue()));
-                            raidProgression.setCharacterInfo(info);
-                            raidProgressions.add(raidProgression);
+                    // Keep CURRENT_RAIDS order (not JSON map iteration order)
+                    for (String raidKey : CURRENT_RAIDS) {
+                        Map<String, Object> raidData = raidProgressionMap.get(raidKey);
+                        if (raidData == null) {
+                            continue;
                         }
+                        RaidProgression raidProgression = new RaidProgression();
+                        raidProgression.setRaidName(formatRaidName(raidKey));
+                        raidProgression.setSummary(calculateBestProgression(raidData));
+                        raidProgression.setCharacterInfo(info);
+                        raidProgressions.add(raidProgression);
                     }
                     info.setRaidProgressions(raidProgressions);
                 }

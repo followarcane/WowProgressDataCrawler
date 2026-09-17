@@ -19,8 +19,10 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -43,10 +45,13 @@ public class WarcraftLogsService {
     @Value("${properties.warcraftlogs.url}")
     private String apiEndpoint;
 
-    /** Current raid zone id(s) for zoneRankings (WCL worldData.zones). */
-    private static final int[] ZONE_IDS = {53};
+    /** Current raid zone id for zoneRankings (WCL worldData.zones). */
+    public static final int ZONE_ID = 53;
 
     private static final String ZONE_DISPLAY_NAME = "The Venomous Abyss";
+
+    /** WCL difficulty ids we care about for LFG (skip LFR). Order = Mythic > Heroic > Normal for primary pick. */
+    private static final int[] DIFFICULTIES_PRIMARY_ORDER = {5, 4, 3};
 
     public Optional<String> authenticate() {
         if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
@@ -85,11 +90,14 @@ public class WarcraftLogsService {
                         + "\\\", name: \\\"" + name
                         + "\\\", serverSlug: \\\"" + serverSlug + "\\\") { id name level guildRank server { name }");
 
-        for (int zoneID : ZONE_IDS) {
-            queryString.append(" zone").append(zoneID)
-                    .append(": zoneRankings(byBracket: false, zoneID: ").append(zoneID).append(", metric: dps) ");
+        for (int difficulty : DIFFICULTIES_PRIMARY_ORDER) {
+            String alias = "z" + ZONE_ID + "d" + difficulty;
+            queryString.append(' ').append(alias)
+                    .append(": zoneRankings(byBracket: false, zoneID: ").append(ZONE_ID)
+                    .append(", difficulty: ").append(difficulty)
+                    .append(", metric: dps)");
         }
-        queryString.append("} } }");
+        queryString.append(" } } }");
 
         String requestBody = "{ \"query\": \"" + queryString + "\" }";
 
@@ -136,32 +144,39 @@ public class WarcraftLogsService {
                 return null;
             }
 
+            List<DiffSnapshot> withData = new ArrayList<>();
+            for (int difficulty : DIFFICULTIES_PRIMARY_ORDER) {
+                JsonNode zoneNode = characterNode.path("z" + ZONE_ID + "d" + difficulty);
+                DiffSnapshot snap = parseDifficultyNode(zoneNode, difficulty, characterInfo);
+                if (snap != null) {
+                    withData.add(snap);
+                }
+            }
+
+            if (withData.isEmpty()) {
+                characterInfo.setBossRanks(new ArrayList<>());
+                characterInfo.setWarcraftLogsData(null);
+                return null;
+            }
+
+            // Primary = highest difficulty with data (list already Mythic→Heroic→Normal).
+            DiffSnapshot primary = withData.get(0);
+
+            List<Integer> available = withData.stream()
+                    .map(s -> s.difficulty)
+                    .sorted(Comparator.reverseOrder())
+                    .collect(Collectors.toList());
+
             WarcraftLogsData wclData = new WarcraftLogsData();
             wclData.setZoneName(ZONE_DISPLAY_NAME);
             wclData.setMetric("dps");
+            wclData.setDifficulty(String.valueOf(primary.difficulty));
+            wclData.setBestPerformanceAverage(primary.bestPerformanceAverage);
+            wclData.setAvailableDifficulties(available.stream()
+                    .map(String::valueOf)
+                    .collect(Collectors.joining(",")));
 
-            JsonNode zoneNode = characterNode.path("zone" + ZONE_IDS[0]);
-            wclData.setDifficulty(zoneNode.path("difficulty").asText(null));
-            if (zoneNode.has("bestPerformanceAverage") && !zoneNode.path("bestPerformanceAverage").isNull()) {
-                wclData.setBestPerformanceAverage(zoneNode.path("bestPerformanceAverage").asDouble());
-            }
-
-            List<BossRank> bossRanks = new ArrayList<>();
-            if (zoneNode.has("rankings")) {
-                for (JsonNode ranking : zoneNode.path("rankings")) {
-                    double rankPercent = ranking.path("rankPercent").asDouble(0);
-                    // Skip empty ranks but continue scanning remaining bosses
-                    if (rankPercent == 0) {
-                        continue;
-                    }
-                    BossRank bossRank = new BossRank();
-                    bossRank.setEncounterName(ranking.path("encounter").path("name").asText());
-                    bossRank.setRankPercent(rankPercent);
-                    bossRank.setCharacterInfo(characterInfo);
-                    bossRanks.add(bossRank);
-                }
-            }
-            characterInfo.setBossRanks(bossRanks);
+            characterInfo.setBossRanks(primary.bossRanks);
             characterInfo.setWarcraftLogsData(wclData);
             return wclData;
         } catch (Exception e) {
@@ -170,7 +185,44 @@ public class WarcraftLogsService {
         }
     }
 
+    private DiffSnapshot parseDifficultyNode(JsonNode zoneNode, int difficulty, CharacterInfo characterInfo) {
+        if (zoneNode == null || zoneNode.isMissingNode() || zoneNode.isNull()) {
+            return null;
+        }
+
+        Double best = null;
+        if (zoneNode.has("bestPerformanceAverage") && !zoneNode.path("bestPerformanceAverage").isNull()) {
+            best = zoneNode.path("bestPerformanceAverage").asDouble();
+        }
+
+        List<BossRank> bossRanks = new ArrayList<>();
+        if (zoneNode.has("rankings")) {
+            for (JsonNode ranking : zoneNode.path("rankings")) {
+                double rankPercent = ranking.path("rankPercent").asDouble(0);
+                if (rankPercent == 0) {
+                    continue;
+                }
+                BossRank bossRank = new BossRank();
+                bossRank.setEncounterName(ranking.path("encounter").path("name").asText());
+                bossRank.setRankPercent(rankPercent);
+                bossRank.setCharacterInfo(characterInfo);
+                bossRanks.add(bossRank);
+            }
+        }
+
+        boolean hasAvg = best != null && best > 0;
+        boolean hasBosses = !bossRanks.isEmpty();
+        if (!hasAvg && !hasBosses) {
+            return null;
+        }
+
+        return new DiffSnapshot(difficulty, hasAvg ? best : 0.0, bossRanks);
+    }
+
     public void saveAll(List<WarcraftLogsData> warcraftLogsDataList) {
         warcraftLogsRepository.saveAll(warcraftLogsDataList);
+    }
+
+    private record DiffSnapshot(int difficulty, double bestPerformanceAverage, List<BossRank> bossRanks) {
     }
 }

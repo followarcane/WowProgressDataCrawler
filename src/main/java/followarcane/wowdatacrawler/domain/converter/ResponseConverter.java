@@ -7,6 +7,7 @@ import followarcane.wowdatacrawler.domain.model.*;
 import followarcane.wowdatacrawler.infrastructure.service.lfg.LfgSourceSupport;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -158,7 +159,27 @@ public class ResponseConverter {
                 .metric(warcraftLogsData.getMetric())
                 .difficulty(warcraftLogsData.getDifficulty())
                 .bestPerformanceAverage(warcraftLogsData.getBestPerformanceAverage())
+                .availableDifficulties(parseAvailableDifficulties(warcraftLogsData.getAvailableDifficulties()))
                 .build();
+    }
+
+    private static List<Integer> parseAvailableDifficulties(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        List<Integer> out = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String t = part.trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            try {
+                out.add(Integer.parseInt(t));
+            } catch (NumberFormatException ignored) {
+                // skip junk
+            }
+        }
+        return out.isEmpty() ? null : out;
     }
 
     public UserResponse convertUser(User user) {
